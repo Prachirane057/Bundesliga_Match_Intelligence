@@ -1,0 +1,11 @@
+query,rows,columns,file
+Q01_league_season_overview,32,9,Q01_league_season_overview.csv
+Q02_team_season_performance,576,12,Q02_team_season_performance.csv
+Q03_home_advantage_by_season,32,8,Q03_home_advantage_by_season.csv
+Q04_goals_trend_by_season,32,7,Q04_goals_trend_by_season.csv
+Q05_top_scorers,320,6,Q05_top_scorers.csv
+Q06_end_of_season_elo,576,5,Q06_end_of_season_elo.csv
+Q07_average_elo_movement,576,9,Q07_average_elo_movement.csv
+Q08_monte_carlo_title_contenders,480,10,Q08_monte_carlo_title_contenders.csv
+Q09_simulation_probability_summary,96,9,Q09_simulation_probability_summary.csv
+Q10_standings_reconciliation,32,8,Q10_standings_reconciliation.csv

@@ -1,9 +1,13 @@
-requests
+
 pandas
-numpy
-sqlalchemy
+SQLAlchemy
 psycopg2-binary
 python-dotenv
+requests
+numpy
+scipy
 streamlit
 plotly
 pytest
+pandera
+prefect

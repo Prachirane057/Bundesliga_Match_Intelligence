@@ -1,0 +1,419 @@
+======================================================================
+BUNDESLIGA PROJECT - FINAL DATABASE AUDIT
+======================================================================
+
+1. PROCESSED CSV FILES
+
+FILE: goals.csv
+ROWS: 27982
+COLUMNS: ['goal_id', 'match_id', 'minute', 'scorer_id', 'scorer_name', 'score_home_after', 'score_away_after', 'scoring_team_id', 'is_penalty', 'is_own_goal', 'is_overtime', 'comment']
+DATA TYPES:
+goal_id               int64
+match_id              int64
+minute              float64
+scorer_id             int64
+scorer_name             str
+score_home_after      int64
+score_away_after      int64
+scoring_team_id     float64
+is_penalty             bool
+is_own_goal            bool
+is_overtime            bool
+comment                 str
+
+FILE: leagues.csv
+ROWS: 2
+COLUMNS: ['league_shortcut', 'league_name', 'tier']
+DATA TYPES:
+league_shortcut      str
+league_name          str
+tier               int64
+
+FILE: matches.csv
+ROWS: 9792
+COLUMNS: ['match_id', 'league_shortcut', 'season_start_year', 'matchday', 'kickoff_utc', 'home_team_id', 'away_team_id', 'home_goals_ht', 'away_goals_ht', 'home_goals_ft', 'away_goals_ft', 'is_finished', 'attendance', 'venue_id', 'last_update_utc']
+DATA TYPES:
+match_id               int64
+league_shortcut          str
+season_start_year      int64
+matchday               int64
+kickoff_utc              str
+home_team_id           int64
+away_team_id           int64
+home_goals_ht          int64
+away_goals_ht          int64
+home_goals_ft          int64
+away_goals_ft          int64
+is_finished             bool
+attendance           float64
+venue_id             float64
+last_update_utc          str
+
+FILE: rejected_goals.csv
+ROWS: 1
+COLUMNS: ['source_file', 'match_id', 'goal_id', 'reason', 'raw_goal']
+DATA TYPES:
+source_file      str
+match_id       int64
+goal_id        int64
+reason           str
+raw_goal         str
+
+FILE: standings.csv
+ROWS: 576
+COLUMNS: ['league_shortcut', 'season_start_year', 'team_id', 'official_points', 'official_goals_for', 'official_goals_against', 'official_goal_difference', 'official_matches', 'official_won', 'official_draw', 'official_lost']
+DATA TYPES:
+league_shortcut               str
+season_start_year           int64
+team_id                     int64
+official_points             int64
+official_goals_for          int64
+official_goals_against      int64
+official_goal_difference    int64
+official_matches            int64
+official_won                int64
+official_draw               int64
+official_lost               int64
+
+FILE: teams.csv
+ROWS: 55
+COLUMNS: ['team_id', 'team_name', 'short_name', 'icon_url']
+DATA TYPES:
+team_id       int64
+team_name       str
+short_name      str
+icon_url        str
+
+FILE: venues.csv
+ROWS: 274
+COLUMNS: ['venue_id', 'city', 'stadium']
+DATA TYPES:
+venue_id    int64
+city          str
+stadium       str
+
+2. SQL FILES
+
+FILE: sql\01_schema.sql
+
+-- ============================================
+-- BUNDESLIGA MATCH INTELLIGENCE
+-- DATABASE SCHEMA
+-- ============================================
+
+-- 1. LEAGUE DIMENSION
+CREATE TABLE IF NOT EXISTS dim_league (
+    league_shortcut VARCHAR(10) PRIMARY KEY,
+    league_name VARCHAR(100) NOT NULL,
+    tier SMALLINT NOT NULL CHECK (tier IN (1, 2))
+);
+
+-- 2. TEAM DIMENSION
+CREATE TABLE IF NOT EXISTS dim_team (
+    team_id INT PRIMARY KEY,
+    team_name VARCHAR(100) NOT NULL,
+    short_name VARCHAR(50),
+    icon_url VARCHAR(300)
+);
+
+-- 3. VENUE DIMENSION
+CREATE TABLE IF NOT EXISTS dim_venue (
+    venue_id INT PRIMARY KEY,
+    city VARCHAR(100),
+    stadium VARCHAR(150)
+);
+
+-- 4. MATCH FACT TABLE
+CREATE TABLE IF NOT EXISTS fact_match (
+    match_id INT PRIMARY KEY,
+
+    league_shortcut VARCHAR(10)
+        REFERENCES dim_league(league_shortcut),
+
+    season_start_year SMALLINT NOT NULL,
+    matchday SMALLINT NOT NULL,
+
+    kickoff_utc TIMESTAMPTZ NOT NULL,
+
+    home_team_id INT REFERENCES dim_team(team_id),
+    away_team_id INT REFERENCES dim_team(team_id),
+
+    home_goals_ht SMALLINT,
+    away_goals_ht SMALLINT,
+
+    home_goals_ft SMALLINT,
+    away_goals_ft SMALLINT,
+
+    is_finished BOOLEAN NOT NULL,
+    attendance INT,
+
+    venue_id INT REFERENCES dim_venue(venue_id),
+
+    last_update_utc TIMESTAMPTZ,
+
+    CONSTRAINT different_teams
+        CHECK (
+            home_team_id IS NULL
+            OR away_team_id IS NULL
+            OR home_team_id <> away_team_id
+        ),
+
+    CONSTRAINT unique_fixture
+        UNIQUE (
+            league_shortcut,
+            season_start_year,
+            home_team_id,
+            away_team_id
+        ),
+
+    CONSTRAINT valid_scores
+        CHECK (
+            (home_goals_ft IS NULL OR home_goals_ft >= 0)
+            AND
+            (away_goals_ft IS NULL OR away_goals_ft >= 0)
+        )
+);
+
+-- 5. GOAL FACT TABLE
+CREATE TABLE IF NOT EXISTS fact_goal (
+    goal_id INT PRIMARY KEY,
+
+    match_id INT NOT NULL
+        REFERENCES fact_match(match_id),
+
+    minute SMALLINT,
+    scorer_id INT,
+    scorer_name VARCHAR(100),
+
+    score_home_after SMALLINT NOT NULL,
+    score_away_after SMALLINT NOT NULL,
+
+    is_penalty BOOLEAN NOT NULL DEFAULT FALSE,
+    is_own_goal BOOLEAN NOT NULL DEFAULT FALSE,
+    is_overtime BOOLEAN NOT NULL DEFAULT FALSE,
+
+    CHECK (score_home_after >= 0),
+    CHECK (score_away_after >= 0)
+);
+
+-- 6. OFFICIAL TABLE VALIDATION
+CREATE TABLE IF NOT EXISTS table_validation (
+    league_shortcut VARCHAR(10)
+        REFERENCES dim_league(league_shortcut),
+
+    season_start_year SMALLINT NOT NULL,
+    team_id INT REFERENCES dim_team(team_id),
+
+    official_points INT NOT NULL,
+    computed_points INT NOT NULL,
+    points_diff INT NOT NULL,
+
+    PRIMARY KEY (
+        league_shortcut,
+        season_start_year,
+        team_id
+    )
+);
+
+-- 7. ELO RATINGS
+CREATE TABLE IF NOT EXISTS elo_rating (
+    team_id INT REFERENCES dim_team(team_id),
+    match_id INT REFERENCES fact_match(match_id),
+
+    rating_before NUMERIC(8,2) NOT NULL,
+    rating_after NUMERIC(8,2) NOT NULL,
+    k_factor NUMERIC(8,2) NOT NULL,
+
+    PRIMARY KEY (team_id, match_id)
+);
+
+-- 8. SEASON SIMULATION RESULTS
+CREATE TABLE IF NOT EXISTS sim_results (
+    league_shortcut VARCHAR(10)
+        REFERENCES dim_league(league_shortcut),
+
+    season_start_year SMALLINT NOT NULL,
+    as_of_matchday SMALLINT NOT NULL,
+    team_id INT REFERENCES dim_team(team_id),
+
+    expected_points NUMERIC(5,1) NOT NULL,
+    p_title NUMERIC(5,4) NOT NULL,
+    p_top4 NUMERIC(5,4) NOT NULL,
+    p_relegation NUMERIC(5,4) NOT NULL,
+
+    n_sims INT NOT NULL,
+    run_at TIMESTAMPTZ NOT NULL,
+
+    PRIMARY KEY (
+        league_shortcut,
+        season_start_year,
+        as_of_matchday,
+        team_id
+    )
+);
+
+-- 9. ETL RUN LOG
+CREATE TABLE IF NOT EXISTS etl_run_log (
+    run_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+
+    pipeline_step VARCHAR(100) NOT NULL,
+
+    started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    finished_at TIMESTAMPTZ,
+
+    status VARCHAR(20) NOT NULL
+        CHECK (status IN ('RUNNING', 'SUCCESS', 'FAILED')),
+
+    rows_extracted INT,
+    rows_loaded INT,
+
+    watermark TEXT,
+    error_message TEXT
+);
+
+-- 10. DATA QUALITY RESULTS
+CREATE TABLE IF NOT EXISTS dq_results (
+    check_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+
+    run_id BIGINT REFERENCES etl_run_log(run_id),
+
+    rule_name VARCHAR(150) NOT NULL,
+    table_name VARCHAR(100) NOT NULL,
+
+    severity VARCHAR(10) NOT NULL
+        CHECK (severity IN ('ERROR', 'WARN')),
+
+    passed BOOLEAN NOT NULL,
+    failed_rows INT NOT NULL DEFAULT 0,
+
+    checked_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+
+FILE: sql\02_indexes.sql
+
+
+FILE: sql\analysis_queries.sql
+
+
+3. DATABASE TABLE STRUCTURE
+
+TABLE: dim_league
+  league_shortcut | VARCHAR(10) | nullable=False
+  league_name | VARCHAR(100) | nullable=False
+  tier | SMALLINT | nullable=False
+  PRIMARY KEY: {'constrained_columns': ['league_shortcut'], 'name': 'dim_league_pkey', 'comment': None, 'dialect_options': {'postgresql_include': []}}
+
+TABLE: dim_team
+  team_id | INTEGER | nullable=False
+  team_name | VARCHAR(100) | nullable=False
+  short_name | VARCHAR(50) | nullable=True
+  icon_url | VARCHAR(300) | nullable=True
+  PRIMARY KEY: {'constrained_columns': ['team_id'], 'name': 'dim_team_pkey', 'comment': None, 'dialect_options': {'postgresql_include': []}}
+
+TABLE: dim_venue
+  venue_id | INTEGER | nullable=False
+  city | VARCHAR(100) | nullable=True
+  stadium | VARCHAR(150) | nullable=True
+  PRIMARY KEY: {'constrained_columns': ['venue_id'], 'name': 'dim_venue_pkey', 'comment': None, 'dialect_options': {'postgresql_include': []}}
+
+TABLE: dq_results
+  check_id | BIGINT | nullable=False
+  run_id | BIGINT | nullable=True
+  rule_name | VARCHAR(150) | nullable=False
+  table_name | VARCHAR(100) | nullable=False
+  severity | VARCHAR(10) | nullable=False
+  passed | BOOLEAN | nullable=False
+  failed_rows | INTEGER | nullable=False
+  checked_at | TIMESTAMP | nullable=False
+  PRIMARY KEY: {'constrained_columns': ['check_id'], 'name': 'dq_results_pkey', 'comment': None, 'dialect_options': {'postgresql_include': []}}
+  FOREIGN KEY: {'name': 'dq_results_run_id_fkey', 'constrained_columns': ['run_id'], 'referred_schema': None, 'referred_table': 'etl_run_log', 'referred_columns': ['run_id'], 'options': {}, 'comment': None}
+
+TABLE: elo_rating
+  team_id | INTEGER | nullable=False
+  match_id | INTEGER | nullable=False
+  rating_before | NUMERIC(8, 2) | nullable=False
+  rating_after | NUMERIC(8, 2) | nullable=False
+  k_factor | NUMERIC(8, 2) | nullable=False
+  PRIMARY KEY: {'constrained_columns': ['team_id', 'match_id'], 'name': 'elo_rating_pkey', 'comment': None, 'dialect_options': {'postgresql_include': []}}
+  FOREIGN KEY: {'name': 'elo_rating_match_id_fkey', 'constrained_columns': ['match_id'], 'referred_schema': None, 'referred_table': 'fact_match', 'referred_columns': ['match_id'], 'options': {}, 'comment': None}
+  FOREIGN KEY: {'name': 'elo_rating_team_id_fkey', 'constrained_columns': ['team_id'], 'referred_schema': None, 'referred_table': 'dim_team', 'referred_columns': ['team_id'], 'options': {}, 'comment': None}
+
+TABLE: etl_run_log
+  run_id | BIGINT | nullable=False
+  pipeline_step | VARCHAR(100) | nullable=False
+  started_at | TIMESTAMP | nullable=False
+  finished_at | TIMESTAMP | nullable=True
+  status | VARCHAR(20) | nullable=False
+  rows_extracted | INTEGER | nullable=True
+  rows_loaded | INTEGER | nullable=True
+  watermark | TEXT | nullable=True
+  error_message | TEXT | nullable=True
+  PRIMARY KEY: {'constrained_columns': ['run_id'], 'name': 'etl_run_log_pkey', 'comment': None, 'dialect_options': {'postgresql_include': []}}
+
+TABLE: fact_goal
+  goal_id | INTEGER | nullable=False
+  match_id | INTEGER | nullable=False
+  minute | SMALLINT | nullable=True
+  scorer_id | INTEGER | nullable=True
+  scorer_name | VARCHAR(100) | nullable=True
+  score_home_after | SMALLINT | nullable=False
+  score_away_after | SMALLINT | nullable=False
+  is_penalty | BOOLEAN | nullable=False
+  is_own_goal | BOOLEAN | nullable=False
+  is_overtime | BOOLEAN | nullable=False
+  PRIMARY KEY: {'constrained_columns': ['goal_id'], 'name': 'fact_goal_pkey', 'comment': None, 'dialect_options': {'postgresql_include': []}}
+  FOREIGN KEY: {'name': 'fact_goal_match_id_fkey', 'constrained_columns': ['match_id'], 'referred_schema': None, 'referred_table': 'fact_match', 'referred_columns': ['match_id'], 'options': {}, 'comment': None}
+
+TABLE: fact_match
+  match_id | INTEGER | nullable=False
+  league_shortcut | VARCHAR(10) | nullable=True
+  season_start_year | SMALLINT | nullable=False
+  matchday | SMALLINT | nullable=False
+  kickoff_utc | TIMESTAMP | nullable=False
+  home_team_id | INTEGER | nullable=True
+  away_team_id | INTEGER | nullable=True
+  home_goals_ht | SMALLINT | nullable=True
+  away_goals_ht | SMALLINT | nullable=True
+  home_goals_ft | SMALLINT | nullable=True
+  away_goals_ft | SMALLINT | nullable=True
+  is_finished | BOOLEAN | nullable=False
+  attendance | INTEGER | nullable=True
+  venue_id | INTEGER | nullable=True
+  last_update_utc | TIMESTAMP | nullable=True
+  PRIMARY KEY: {'constrained_columns': ['match_id'], 'name': 'fact_match_pkey', 'comment': None, 'dialect_options': {'postgresql_include': []}}
+  FOREIGN KEY: {'name': 'fact_match_away_team_id_fkey', 'constrained_columns': ['away_team_id'], 'referred_schema': None, 'referred_table': 'dim_team', 'referred_columns': ['team_id'], 'options': {}, 'comment': None}
+  FOREIGN KEY: {'name': 'fact_match_home_team_id_fkey', 'constrained_columns': ['home_team_id'], 'referred_schema': None, 'referred_table': 'dim_team', 'referred_columns': ['team_id'], 'options': {}, 'comment': None}
+  FOREIGN KEY: {'name': 'fact_match_league_shortcut_fkey', 'constrained_columns': ['league_shortcut'], 'referred_schema': None, 'referred_table': 'dim_league', 'referred_columns': ['league_shortcut'], 'options': {}, 'comment': None}
+  FOREIGN KEY: {'name': 'fact_match_venue_id_fkey', 'constrained_columns': ['venue_id'], 'referred_schema': None, 'referred_table': 'dim_venue', 'referred_columns': ['venue_id'], 'options': {}, 'comment': None}
+  UNIQUE: {'column_names': ['league_shortcut', 'season_start_year', 'home_team_id', 'away_team_id'], 'name': 'unique_fixture', 'comment': None, 'dialect_options': {'postgresql_include': [], 'postgresql_nulls_not_distinct': False}}
+  INDEX: {'name': 'unique_fixture', 'unique': True, 'column_names': ['league_shortcut', 'season_start_year', 'home_team_id', 'away_team_id'], 'duplicates_constraint': 'unique_fixture', 'dialect_options': {'postgresql_include': []}}
+
+TABLE: sim_results
+  league_shortcut | VARCHAR(10) | nullable=False
+  season_start_year | SMALLINT | nullable=False
+  as_of_matchday | SMALLINT | nullable=False
+  team_id | INTEGER | nullable=False
+  expected_points | NUMERIC(5, 1) | nullable=False
+  p_title | NUMERIC(5, 4) | nullable=False
+  p_top4 | NUMERIC(5, 4) | nullable=False
+  p_relegation | NUMERIC(5, 4) | nullable=False
+  n_sims | INTEGER | nullable=False
+  run_at | TIMESTAMP | nullable=False
+  PRIMARY KEY: {'constrained_columns': ['league_shortcut', 'season_start_year', 'as_of_matchday', 'team_id'], 'name': 'sim_results_pkey', 'comment': None, 'dialect_options': {'postgresql_include': []}}
+  FOREIGN KEY: {'name': 'sim_results_league_shortcut_fkey', 'constrained_columns': ['league_shortcut'], 'referred_schema': None, 'referred_table': 'dim_league', 'referred_columns': ['league_shortcut'], 'options': {}, 'comment': None}
+  FOREIGN KEY: {'name': 'sim_results_team_id_fkey', 'constrained_columns': ['team_id'], 'referred_schema': None, 'referred_table': 'dim_team', 'referred_columns': ['team_id'], 'options': {}, 'comment': None}
+
+TABLE: table_validation
+  league_shortcut | VARCHAR(10) | nullable=False
+  season_start_year | SMALLINT | nullable=False
+  team_id | INTEGER | nullable=False
+  official_points | INTEGER | nullable=False
+  computed_points | INTEGER | nullable=False
+  points_diff | INTEGER | nullable=False
+  PRIMARY KEY: {'constrained_columns': ['league_shortcut', 'season_start_year', 'team_id'], 'name': 'table_validation_pkey', 'comment': None, 'dialect_options': {'postgresql_include': []}}
+  FOREIGN KEY: {'name': 'table_validation_league_shortcut_fkey', 'constrained_columns': ['league_shortcut'], 'referred_schema': None, 'referred_table': 'dim_league', 'referred_columns': ['league_shortcut'], 'options': {}, 'comment': None}
+  FOREIGN KEY: {'name': 'table_validation_team_id_fkey', 'constrained_columns': ['team_id'], 'referred_schema': None, 'referred_table': 'dim_team', 'referred_columns': ['team_id'], 'options': {}, 'comment': None}
+
+4. DATABASE CONNECTION
+PostgreSQL connection: SUCCESS

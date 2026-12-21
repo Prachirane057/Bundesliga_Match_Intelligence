@@ -1,0 +1,2 @@
+﻿source_file,match_id,goal_id,reason,raw_goal
+bl1_2010.json,10130,4140,"Incomplete API placeholder: no score, minute, scorer or scoring team","{'goalID': 4140, 'scoreTeam1': None, 'scoreTeam2': None, 'matchMinute': None, 'goalGetterID': 0, 'goalGetterName': '', 'scoringTeamId': None, 'isPenalty': False, 'isOwnGoal': False, 'isOvertime': False, 'comment': None}"

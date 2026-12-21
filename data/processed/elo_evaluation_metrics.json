@@ -1,0 +1,31 @@
+{
+    "training_seasons": "2010-2018",
+    "test_seasons": "2019-2025",
+    "training_matches": 5508,
+    "test_matches": 4284,
+    "test_data_used_for_fitting": false,
+    "elo_parameters": {
+        "k_factor": 35.0,
+        "home_bonus": 80.0,
+        "draw_rate": 0.26379811183732754
+    },
+    "baseline_probabilities": {
+        "home": 0.4453522149600581,
+        "draw": 0.26379811183732754,
+        "away": 0.2908496732026144
+    },
+    "metrics": {
+        "elo": {
+            "log_loss": 1.0283697860556222,
+            "multiclass_brier_score": 0.6169019561316591,
+            "accuracy": 0.48132586367880487
+        },
+        "historical_baseline": {
+            "log_loss": 1.0750026581596765,
+            "multiclass_brier_score": 0.6505703480994283,
+            "accuracy": 0.43370681605975725
+        }
+    },
+    "brier_score_definition": "Mean sum of squared errors across the three outcome probabilities.",
+    "calibration_bins": 10
+}

@@ -1,0 +1,322 @@
+league_shortcut,season_start_year,scorer_id,scorer_name,goals,scorer_rank
+bl1,2010,228,Gomez,26,1
+bl1,2010,1090,Cissé,15,2
+bl1,2010,786,Gekas,15,3
+bl1,2010,939,Novakovic,15,4
+bl1,2010,656,Schürrle,14,5
+bl1,2010,1343,Lakic,13,6
+bl1,2010,98,Podolski,13,7
+bl1,2010,1490,Raul,12,8
+bl1,2010,84,Barrios,11,9
+bl1,2010,1135,Vidal,11,10
+bl1,2011,1207,Huntelaar,29,1
+bl1,2011,228,Gomez,26,2
+bl1,2011,1478,Robert Lewandowski,22,3
+bl1,2011,309,Pizarro,18,4
+bl1,2011,98,Podolski,17,5
+bl1,2011,114,Kießling,16,6
+bl1,2011,860,Harnik,15,7
+bl1,2011,1490,Raul,13,8
+bl1,2011,357,Reus,13,9
+bl1,2011,1112,Helmes,12,10
+bl1,2012,114,Kießling,25,1
+bl1,2012,1478,Robert Lewandowski,24,2
+bl1,2012,518,Meier,16,3
+bl1,2012,803,Ibisevic,15,4
+bl1,2012,1904,Mandzukic,15,5
+bl1,2012,357,Reus,14,6
+bl1,2012,1133,Szalai,14,7
+bl1,2012,484,Diouf,12,8
+bl1,2012,7446,Rudnevs,12,9
+bl1,2012,1582,Son,12,10
+bl1,2013,1478,Robert Lewandowski,20,1
+bl1,2013,11532,"Mandzukic, Mario",18,2
+bl1,2013,11540,Drmic,17,3
+bl1,2013,1964,Firmino,16,4
+bl1,2013,777,Ramos,16,5
+bl1,2013,357,Reus,16,6
+bl1,2013,114,Kießling,15,7
+bl1,2013,1208,Okazaki,15,8
+bl1,2013,60,Raffael,15,9
+bl1,2013,116,Olic,14,10
+bl1,2014,518,Meier,19,1
+bl1,2014,1478,Robert Lewandowski,17,2
+bl1,2014,11397,Aubameyang,15,3
+bl1,2014,6795,Dost,14,4
+bl1,2014,181,Robben,13,5
+bl1,2014,7021,di Santo,12,6
+bl1,2014,1208,Okazaki,12,7
+bl1,2014,1379,Bellarabi,11,8
+bl1,2014,891,Kruse,11,9
+bl1,2014,60,Raffael,11,10
+bl1,2015,1478,Robert Lewandowski,30,1
+bl1,2015,11397,Aubameyang,25,2
+bl1,2015,514,T. Müller,16,3
+bl1,2015,11344,Modeste,15,4
+bl1,2015,137,Wagner,14,5
+bl1,2015,32,Didavi,13,6
+bl1,2015,1211,Kalou,13,7
+bl1,2015,60,Raffael,13,8
+bl1,2015,309,Pizarro,12,9
+bl1,2015,1207,Huntelaar,11,10
+bl1,2016,1478,Robert Lewandowski,30,1
+bl1,2016,16035,Anthony Modeste,21,2
+bl1,2016,16033,Pierre-Emerick Aubameyang,21,3
+bl1,2016,16080,Timo Werner,20,4
+bl1,2016,18327,A. Kramaric,15,5
+bl1,2016,1848,Mario Gomez,15,6
+bl1,2016,1876,Arjen Robben,13,7
+bl1,2016,11397,Aubameyang,11,8
+bl1,2016,16086,S. Gnabry,11,9
+bl1,2016,16153,Florian Niederlechner,10,10
+bl1,2017,1478,Robert Lewandowski,30,1
+bl1,2017,18661,N. Füllkrug,14,2
+bl1,2017,18327,A. Kramaric,13,3
+bl1,2017,13007,Gregoritsch,13,4
+bl1,2017,5798,Volland,13,5
+bl1,2017,15515, Kalou,12,6
+bl1,2017,11397,Aubameyang,12,7
+bl1,2017,137,Wagner,11,8
+bl1,2017,16086,S. Gnabry,10,9
+bl1,2017,15596,Uth,10,10
+bl1,2018,1478,Robert Lewandowski,22,1
+bl1,2018,18327,A. Kramaric,17,2
+bl1,2018,16945,Alcacer,17,3
+bl1,2018,16266,Jovic,17,4
+bl1,2018,16261,"Kai Havertz
+",17,5
+bl1,2018,16906,Weghorst,17,6
+bl1,2018,7180,Belfodil,16,7
+bl1,2018,14513," Poulsen, Yussuf",15,8
+bl1,2018,1256,Haller,15,9
+bl1,2018,3426,Marco Reus,15,10
+bl1,2019,1478,Robert Lewandowski,36,1
+bl1,2019,16080,Timo Werner,18,2
+bl1,2019,16906,Weghorst,16,3
+bl1,2019,15645,Cordoba,13,4
+bl1,2019,17905,Haaland,13,5
+bl1,2019,16356,R. Quaison,13,6
+bl1,2019,3163,Rouwen Hennings,13,7
+bl1,2019,16502,Sancho,13,8
+bl1,2019,18327,A. Kramaric,12,9
+bl1,2019,17816,Andre Silva,12,10
+bl1,2020,1478,Robert Lewandowski,41,1
+bl1,2020,18327,A. Kramaric,20,2
+bl1,2020,18449,E. Haaland,17,3
+bl1,2020,18484,A. Silva,15,4
+bl1,2020,18381,S. Kalajdzic,11,5
+bl1,2020,16086,S. Gnabry,10,6
+bl1,2020,18379,W. Weghorst,10,7
+bl1,2020,15523, T. Müller,9,8
+bl1,2020,18331,P. Schick,9,9
+bl1,2020,18337,V. Grifo,9,10
+bl1,2021,1478,Robert Lewandowski,35,1
+bl1,2021,18331,P. Schick,24,2
+bl1,2021,18449,E. Haaland,22,3
+bl1,2021,18347,A. Modeste,20,4
+bl1,2021,18782,C. Nkunku,20,5
+bl1,2021,18412,T. Awoniyi,16,6
+bl1,2021,16086,S. Gnabry,15,7
+bl1,2021,18460,M. Diaby,13,8
+bl1,2021,13024,M. Kruse,13,9
+bl1,2021,18716,J. Hofmann,12,10
+bl1,2022,18661,N. Füllkrug,16,1
+bl1,2022,18782,C. Nkunku,15,2
+bl1,2022,18337,V. Grifo,15,3
+bl1,2022,16086,S. Gnabry,14,4
+bl1,2022,18327,A. Kramaric,12,5
+bl1,2022,18716,J. Hofmann,12,6
+bl1,2022,18968,M. Bülter,12,7
+bl1,2022,18573,M. Thuram,12,8
+bl1,2022,18700,J. Musiala,11,9
+bl1,2022,19545,S. Guirassy,11,10
+bl1,2023,18898,H. Kane,34,1
+bl1,2023,19545,S. Guirassy,28,2
+bl1,2023,20224,L. Openda,24,3
+bl1,2023,16686,D. Undav,18,4
+bl1,2023,19132,M. Beier,16,5
+bl1,2023,18327,A. Kramaric,15,6
+bl1,2023,18339,E. Demirovic,15,7
+bl1,2023,20197,V. Boniface,14,8
+bl1,2023,20288,B. Sesko,13,9
+bl1,2023,19156,D. Malen,13,10
+bl1,2024,18898,H. Kane,27,1
+bl1,2024,18331,P. Schick,21,2
+bl1,2024,19545,S. Guirassy,21,3
+bl1,2024,19126,J. Burkardt,18,4
+bl1,2024,18551,T. Kleindienst,17,5
+bl1,2024,18444,O. Marmoush,14,6
+bl1,2024,23135,M. Olise,12,7
+bl1,2024,22473,N. Woltemade,12,8
+bl1,2024,18327,A. Kramaric,10,9
+bl1,2024,17087,Leroy Sané,10,10
+bl1,2025,18898,H. Kane,36,1
+bl1,2025,16686,D. Undav,19,2
+bl1,2025,18331,P. Schick,16,3
+bl1,2025,19545,S. Guirassy,16,4
+bl1,2025,18880,Luis Díaz,15,5
+bl1,2025,18327,A. Kramaric,14,6
+bl1,2025,20156,H. Tabakovic,14,7
+bl1,2025,23135,M. Olise,14,8
+bl1,2025,18529,C. Baumgartner,13,9
+bl1,2025,19126,J. Burkardt,13,10
+bl2,2010,1395,Petersen,15,1
+bl2,2010,777,Ramos,10,2
+bl2,2010,774,Auer,8,3
+bl2,2010,188,Lauth,8,4
+bl2,2010,763,Stieber,8,5
+bl2,2010,1616,Sukalo,8,6
+bl2,2010,1057,Baljak,7,7
+bl2,2010,1757,Lasogga,7,8
+bl2,2010,70,Thurk,7,9
+bl2,2010,204,Chrisantus,6,10
+bl2,2011,1769,Volland,10,1
+bl2,2011,1778,Beister,9,2
+bl2,2011,786,Gekas,7,3
+bl2,2011,188,Lauth,7,4
+bl2,2011,518,Meier,7,5
+bl2,2011,1239,Occean,7,6
+bl2,2011,1124,Rangelov,7,7
+bl2,2011,1056,Aigner,6,8
+bl2,2011,204,Chrisantus,6,9
+bl2,2011,263,Ebbers,6,10
+bl2,2012,1247,Kumbela,19,1
+bl2,2012,1818,Ronny,18,2
+bl2,2012,1531,Ginczek,17,3
+bl2,2012,227,Idrissou,16,4
+bl2,2012,111,Sanogo,13,5
+bl2,2012,3272,Ujah,13,6
+bl2,2012,218,Bunjaku,12,7
+bl2,2012,188,Lauth,12,8
+bl2,2012,685,Löning,11,9
+bl2,2012,777,Ramos,11,10
+bl2,2013,540,Saglik,15,1
+bl2,2013,10764,Azemi,13,2
+bl2,2013,227,Idrissou,13,3
+bl2,2013,4501,Zoller,13,4
+bl2,2013,6807, Sylvestr,12,5
+bl2,2013,1112,Helmes,12,6
+bl2,2013,202,Mattuschka,12,7
+bl2,2013,2261,Meha,12,8
+bl2,2013,11543,Benschop,11,9
+bl2,2013,541,Brandy,11,10
+bl2,2014,14513," Poulsen, Yussuf",6,1
+bl2,2014,14388,Okotie,6,2
+bl2,2014,1315,Stroh-Engel,5,3
+bl2,2014,14193,Jakub Sylvestr,4,4
+bl2,2014,1348,Kapllani,4,5
+bl2,2014,14166,Nielsen,4,6
+bl2,2014,14559,"Pohjanpalo, Joel",4,7
+bl2,2014,1849,Bouhaddouz,3,8
+bl2,2014,1343,Lakic,3,9
+bl2,2014,2606,Leckie,3,10
+bl2,2015,1395,Petersen,11,1
+bl2,2015,18661,N. Füllkrug,9,2
+bl2,2015,1529,Terodde,8,3
+bl2,2015,14914,Burgstaller,7,4
+bl2,2015,653,Freis,7,5
+bl2,2015,1849,Bouhaddouz,6,6
+bl2,2015,11234,Kreilach,6,7
+bl2,2015,18337,V. Grifo,6,8
+bl2,2015,8960,Wood,6,9
+bl2,2015,2605,Wooten,6,10
+bl2,2016,1529,Terodde,19,1
+bl2,2016,14914,Burgstaller,13,2
+bl2,2016,1247,Kumbela,13,3
+bl2,2016,14671,Stefan Kutschke,12,4
+bl2,2016,16109,Nyman,10,5
+bl2,2016,2509,Harnik,9,6
+bl2,2016,14209,Köpke,9,7
+bl2,2016,14929, Bouhaddouz,8,8
+bl2,2016,16019,Dursun,8,9
+bl2,2016,10141,Gogia,8,10
+bl2,2017,1901,Grüttner,13,1
+bl2,2017,6593,Voglsammer,13,2
+bl2,2017,14925, Hennings,12,3
+bl2,2017,14938, Polter,12,4
+bl2,2017,14936, Skrzybski,12,5
+bl2,2017,7337,Drexler,12,6
+bl2,2017,16285,Ishak,12,7
+bl2,2017,1805,Kempe,12,8
+bl2,2017,14491,Hinterseer,11,9
+bl2,2017,14849,Tashchy,11,10
+bl2,2018,1529,Terodde,11,1
+bl2,2018,14471,Simon Terodde,10,2
+bl2,2018,2605,Wooten,9,3
+bl2,2018,1805,Kempe,8,4
+bl2,2018,14394,Klement,8,5
+bl2,2018,14902, Schnatterer,7,6
+bl2,2018,1901,Grüttner,7,7
+bl2,2018,16278,Kittel,7,8
+bl2,2018,7026,Klos,7,9
+bl2,2018,18601,R. Glatzel,7,10
+bl2,2019,1340,Schäffler,12,1
+bl2,2019,6608,Fabian Klos,10,2
+bl2,2019,3098,Kevin Behrens,9,3
+bl2,2019,14665,Lukas Hinterseer,9,4
+bl2,2019,17674,Sonny Kittel,9,5
+bl2,2019,17009,Dimitrios Diamantakos,8,6
+bl2,2019,17730,Nicolás González,7,7
+bl2,2019,16874,Serdar Dursun,7,8
+bl2,2019,17446,Silvere Ganvoula,7,9
+bl2,2019,18551,T. Kleindienst,7,10
+bl2,2020,18364,S. Dursun,18,1
+bl2,2020,18422,M. Ducksch,12,2
+bl2,2020,14924, G. Burgstaller,11,3
+bl2,2020,18370,B. Hrgota,11,4
+bl2,2020,18302,D. Srbeny,11,5
+bl2,2020,18343,S. Terodde,11,6
+bl2,2020,18551,T. Kleindienst,11,7
+bl2,2020,18335,J. Serra,10,8
+bl2,2020,18441,K. Behrens,10,9
+bl2,2020,18304,C. Führich,9,10
+bl2,2021,18343,S. Terodde,28,1
+bl2,2021,18601,R. Glatzel,22,2
+bl2,2021,18661,N. Füllkrug,20,3
+bl2,2021,18935,J. Verhoek,17,4
+bl2,2021,18422,M. Ducksch,17,5
+bl2,2021,18971,L. Pfeiffer,16,6
+bl2,2021,14924, G. Burgstaller,15,7
+bl2,2021,18976,P. Tietz,15,8
+bl2,2021,17664,P. Hofmann,14,9
+bl2,2021,18310,R. Hennings,13,10
+bl2,2022,18551,T. Kleindienst,22,1
+bl2,2022,18601,R. Glatzel,19,2
+bl2,2022,19018,S. Skrzybski,15,3
+bl2,2022,19241,C. Teuchert,13,4
+bl2,2022,18585,F. Schleusener,13,5
+bl2,2022,18467,D. Kownacki,12,6
+bl2,2022,18280,J. Beste,12,7
+bl2,2022,18370,B. Hrgota,11,8
+bl2,2022,18525,F. Reese,11,9
+bl2,2022,18976,P. Tietz,11,10
+bl2,2023,20156,H. Tabakovic,17,1
+bl2,2023,18601,R. Glatzel,15,2
+bl2,2023,19194,M. Hartel,12,3
+bl2,2023,20201,C. Tzolis,10,4
+bl2,2023,20128,C. Uzun,10,5
+bl2,2023,18472,I. Matanovic,9,6
+bl2,2023,20261,I. Prtajin,9,7
+bl2,2023,18356,L. Benes,9,8
+bl2,2023,19611,A. Sieb,8,9
+bl2,2023,19241,C. Teuchert,8,10
+bl2,2024,18467,D. Kownacki,8,1
+bl2,2024,18521,D. Selke,8,2
+bl2,2024,19187,R. Königsdörffer,8,3
+bl2,2024,22966,Isaac Lidberg,7,4
+bl2,2024,22915,M. Kaars,7,5
+bl2,2024,22880,Sylla,7,6
+bl2,2024,21288,Downs,5,7
+bl2,2024,20687,F. Asllani,5,8
+bl2,2024,16304,M. Ritter,5,9
+bl2,2024,18934,Ragnar Ache,5,10
+bl2,2025,23411,Noel Futkeu,14,1
+bl2,2025,18963,F. Bilbija,13,2
+bl2,2025,23685,Younes Ebnoutalib,12,3
+bl2,2025,23549,Benjamin Källman,11,4
+bl2,2025,24297,M. Zukowski,10,5
+bl2,2025,16850,Cedric Itten,9,6
+bl2,2025,18585,F. Schleusener,9,7
+bl2,2025,18435,K. Karaman,8,8
+bl2,2025,23712,Naatan Skyttä,8,9
+bl2,2025,19870,Phil Harres,8,10

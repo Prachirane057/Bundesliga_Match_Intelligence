@@ -123,9 +123,9 @@ CREATE TABLE IF NOT EXISTS elo_rating (
     team_id INT REFERENCES dim_team(team_id),
     match_id INT REFERENCES fact_match(match_id),
 
-    rating_before NUMERIC(8,2) NOT NULL,
-    rating_after NUMERIC(8,2) NOT NULL,
-    k_factor NUMERIC(8,2) NOT NULL,
+    rating_before NUMERIC(14,8) NOT NULL,
+    rating_after NUMERIC(14,8) NOT NULL,
+    k_factor NUMERIC(14,8) NOT NULL,
 
     PRIMARY KEY (team_id, match_id)
 );

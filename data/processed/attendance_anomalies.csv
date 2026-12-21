@@ -1,0 +1,2 @@
+match_id,source_file,league_shortcut,season_start_year,matchday,home_team,away_team,original_attendance,corrected_attendance,reason
+24299,bl2_2013.json,bl2,2013,18,1. FC Köln,Dynamo Dresden,450000,,Source attendance exceeds 100000

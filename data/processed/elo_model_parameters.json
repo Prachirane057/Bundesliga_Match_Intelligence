@@ -1,0 +1,15 @@
+{
+    "k_factor": 35,
+    "home_bonus": 80,
+    "draw_rate": 0.26379811183732754,
+    "training_log_loss": 1.0373578361972053,
+    "training_matches": 5508,
+    "training_seasons": "2010-2018",
+    "model": "Elo with home advantage and goal-difference multiplier",
+    "rating_initialization": 1500,
+    "rating_scope": "Shared across BL1 and BL2; existing team ratings carry across leagues.",
+    "goal_difference_multiplier": "ln(goal_difference + 1) * 2.2 / (2.2 + 0.001 * abs(rating_difference)); draw multiplier = 1.",
+    "test_seasons": "2019-2025",
+    "total_matches_processed": 9792,
+    "elo_rows_written": 19584
+}
