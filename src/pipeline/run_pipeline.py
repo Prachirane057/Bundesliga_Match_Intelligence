@@ -8,6 +8,7 @@ from prefect.logging import get_run_logger
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+RAW_DATA_DIR = PROJECT_ROOT / "data" / "raw"
 
 
 def execute_command(command):
@@ -37,6 +38,25 @@ def execute_command(command):
         )
 
     return result.stdout
+
+
+@task(name="Extract OpenLigaDB data", retries=0)
+def extract_task():
+    logger = get_run_logger()
+    logger.info("Starting OpenLigaDB extraction.")
+
+    execute_command([
+        sys.executable,
+        "-m",
+        "src.extract.fetch_openligadb",
+        "--all",
+        "--skip-existing",
+        "--output-root",
+        str(RAW_DATA_DIR)
+    ])
+
+    logger.info("OpenLigaDB extraction completed.")
+    return "SUCCESS"
 
 
 @task(name="Transform raw data", retries=0)
@@ -96,6 +116,11 @@ def bundesliga_etl_flow(mode: str = "incremental"):
     if mode not in ("full", "incremental"):
         raise ValueError("Mode must be full or incremental.")
 
+    extraction_status = extract_task()
+
+    if extraction_status != "SUCCESS":
+        raise RuntimeError("Extraction failed.")
+
     transform_status = transform_task()
 
     if transform_status != "SUCCESS":
@@ -116,6 +141,7 @@ def bundesliga_etl_flow(mode: str = "incremental"):
     return {
         "status": "SUCCESS",
         "mode": mode,
+        "extraction": extraction_status,
         "transformation": transform_status,
         "loading": load_status,
         "data_quality": dq_status
