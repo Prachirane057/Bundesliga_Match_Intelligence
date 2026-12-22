@@ -56,6 +56,48 @@ st.markdown("""
     border-right: 0;
 }
 [data-testid="stSidebar"] * { color: #F7F7F1; }
+
+/* TOUCHLINE//IQ - Sidebar selectbox styling */
+[data-testid="stSidebar"] [data-testid="stSelectbox"] [data-baseweb="select"] > div {
+    background: #2B3029 !important;
+    background-color: #2B3029 !important;
+    border: 1px solid #596154 !important;
+    border-radius: 9px !important;
+    box-shadow: none !important;
+}
+
+[data-testid="stSidebar"] [data-testid="stSelectbox"] [data-baseweb="select"] > div > div {
+    background: transparent !important;
+}
+
+[data-testid="stSidebar"] [data-testid="stSelectbox"] [data-baseweb="select"],
+[data-testid="stSidebar"] [data-testid="stSelectbox"] [data-baseweb="select"] * {
+    color: #F7F7F1 !important;
+}
+
+[data-testid="stSidebar"] [data-testid="stSelectbox"] [data-baseweb="select"] input {
+    color: #F7F7F1 !important;
+    -webkit-text-fill-color: #F7F7F1 !important;
+}
+
+[data-testid="stSidebar"] [data-testid="stSelectbox"] [data-baseweb="select"] svg {
+    fill: #F7F7F1 !important;
+    color: #F7F7F1 !important;
+}
+
+[data-baseweb="popover"] [role="listbox"] {
+    background: #252B24 !important;
+}
+
+[data-baseweb="popover"] [role="option"] {
+    background: #252B24 !important;
+    color: #F7F7F1 !important;
+}
+
+[data-baseweb="popover"] [role="option"]:hover {
+    background: #394238 !important;
+    color: #D8F36A !important;
+}
 [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p {
     color: #D4D8CF;
 }
@@ -188,6 +230,87 @@ div[data-testid="stDataFrame"] {
 }
 hr { border-color: var(--line); }
 footer { visibility: hidden; }
+/* FINAL SIDEBAR SELECTBOX OVERRIDE */
+[data-testid="stSidebar"] [data-testid="stSelectbox"] div[data-baseweb="select"] > div,
+[data-testid="stSidebar"] [data-testid="stSelectbox"] div[data-baseweb="select"] [role="combobox"] {
+    background: #2B3029 !important;
+    background-color: #2B3029 !important;
+    color: #FFFFFF !important;
+    border: 1px solid #697363 !important;
+    border-radius: 9px !important;
+    box-shadow: none !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+}
+
+[data-testid="stSidebar"] [data-testid="stSelectbox"] div[data-baseweb="select"] span,
+[data-testid="stSidebar"] [data-testid="stSelectbox"] div[data-baseweb="select"] input,
+[data-testid="stSidebar"] [data-testid="stSelectbox"] div[data-baseweb="select"] svg {
+    color: #FFFFFF !important;
+    fill: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+}
+
+[data-testid="stSidebar"] [data-testid="stSelectbox"] div[data-baseweb="select"] input {
+    background: transparent !important;
+}
+
+[data-baseweb="popover"] [role="listbox"] {
+    background: #252B24 !important;
+    border: 1px solid #596154 !important;
+}
+
+[data-baseweb="popover"] [role="option"] {
+    background: #252B24 !important;
+    color: #FFFFFF !important;
+}
+
+[data-baseweb="popover"] [role="option"]:hover,
+[data-baseweb="popover"] [aria-selected="true"] {
+    background: #394238 !important;
+    color: #D8F36A !important;
+}
+/* END FINAL SIDEBAR SELECTBOX OVERRIDE */
+
+/* FORCE DARK SIDEBAR DROPDOWNS */
+[data-testid="stSidebar"] [data-testid="stSelectbox"] div[data-baseweb="select"],
+[data-testid="stSidebar"] [data-testid="stSelectbox"] div[data-baseweb="select"] *,
+[data-testid="stSidebar"] [data-testid="stSelectbox"] [role="combobox"],
+[data-testid="stSidebar"] [data-testid="stSelectbox"] [role="combobox"] * {
+    background-color: #2B3029 !important;
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+    border-color: #697363 !important;
+}
+
+[data-testid="stSidebar"] [data-testid="stSelectbox"] div[data-baseweb="select"] {
+    border: 1px solid #697363 !important;
+    border-radius: 9px !important;
+}
+
+[data-testid="stSidebar"] [data-testid="stSelectbox"] input {
+    background: transparent !important;
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+    caret-color: #D8F36A !important;
+}
+
+[data-testid="stSidebar"] [data-testid="stSelectbox"] svg {
+    fill: #FFFFFF !important;
+    color: #FFFFFF !important;
+}
+
+[data-baseweb="popover"] *,
+[data-baseweb="menu"] * {
+    background-color: #252B24 !important;
+    color: #FFFFFF !important;
+}
+
+[data-baseweb="popover"] [role="option"]:hover {
+    background-color: #394238 !important;
+    color: #D8F36A !important;
+}
+/* END FORCE DARK SIDEBAR DROPDOWNS */
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -265,6 +388,411 @@ def style_plot(fig, height=370):
 
 
 
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_team_performance(league, season):
+    from queries import get_team_performance
+    return get_team_performance(league, season)
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_team_home_away(league, season, team_id):
+    from queries import get_team_home_away
+    return get_team_home_away(league, season, team_id)
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_team_progress(league, season, team_id):
+    from queries import get_team_matchday_progress
+    return get_team_matchday_progress(league, season, team_id)
+
+
+def render_team_intelligence(league, season, league_name, season_label):
+    performance = cached_team_performance(league, season)
+
+    if performance.empty:
+        st.warning("No team performance records are available for this selection.")
+        return
+
+    st.markdown(f"""
+    <div class="hero">
+        <span class="hero-tag">TEAM ANALYSIS / {season_label}</span>
+        <h1>EVERY CLUB.<br>EVERY DETAIL.</h1>
+        <p>{league_name} · Attack, defence, results and consistency.</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    team_names = performance["team_name"].tolist()
+
+    selected_team = st.selectbox(
+        "SELECT TEAM",
+        team_names,
+        key="team_intelligence_selected_team",
+    )
+
+    selected_row = performance[
+        performance["team_name"] == selected_team
+    ].iloc[0]
+
+    team_id = int(selected_row["team_id"])
+    home_away = cached_team_home_away(league, season, team_id)
+    progress = cached_team_progress(league, season, team_id)
+
+    st.markdown(
+        f'<div class="eyebrow">{selected_team} / PERFORMANCE SNAPSHOT</div>',
+        unsafe_allow_html=True,
+    )
+
+    k1, k2, k3, k4, k5, k6 = st.columns(6)
+
+    cards = [
+        ("POINTS", int(selected_row["official_points"]), "Official table points", "#F04B27"),
+        ("WINS", int(selected_row["wins"]), "Matches won", "#3159D9"),
+        ("GOALS FOR", int(selected_row["goals_for"]), "Goals scored", "#237A4B"),
+        ("GOALS AGAINST", int(selected_row["goals_against"]), "Goals conceded", "#B0CF36"),
+        ("GOAL DIFFERENCE", f"{int(selected_row['goal_difference']):+d}", "Scored minus conceded", "#F04B27"),
+        ("MATCHES", int(selected_row["played"]), "Completed fixtures", "#3159D9"),
+    ]
+
+    for col, card in zip([k1, k2, k3, k4, k5, k6], cards):
+        with col:
+            metric_card(*card)
+
+    st.markdown("")
+
+    left, right = st.columns([1.15, 1])
+
+    with left:
+        section_heading(
+            "ATTACK VS DEFENCE",
+            "Goals scored and conceded per match. Lower conceded values indicate stronger defence.",
+        )
+
+        scatter_data = performance.copy()
+        scatter_data["display_label"] = ""
+
+        scatter = px.scatter(
+            scatter_data,
+            x="goals_for_per_match",
+            y="goals_against_per_match",
+            text="display_label",
+            color="official_points",
+            color_continuous_scale=["#D8F36A", "#F04B27"],
+            hover_name="team_name",
+            hover_data={
+                "played": True,
+                "goals_for": True,
+                "goals_against": True,
+                "official_points": True,
+                "goals_for_per_match": ":.2f",
+                "goals_against_per_match": ":.2f",
+            },
+            labels={
+                "goals_for_per_match": "Goals scored per match",
+                "goals_against_per_match": "Goals conceded per match",
+                "official_points": "Official points",
+            },
+        )
+
+        scatter.update_traces(
+            textposition="top center",
+            textfont=dict(size=9),
+            marker=dict(size=12, line=dict(width=1, color="#FFFFFF")),
+        )
+        selected_point = performance[
+            performance["team_name"] == selected_team
+        ]
+
+        scatter.add_trace(go.Scatter(
+            x=selected_point["goals_for_per_match"],
+            y=selected_point["goals_against_per_match"],
+            mode="markers+text",
+            text=selected_point["team_name"],
+            textposition="top left",
+            textfont=dict(size=11, color="#171916"),
+            marker=dict(
+                size=18,
+                color="#D8F36A",
+                line=dict(width=2, color="#171916"),
+            ),
+            name="Selected team",
+            hovertemplate=(
+                "<b>%{text}</b><br>"
+                "Goals scored per match: %{x:.2f}<br>"
+                "Goals conceded per match: %{y:.2f}"
+                "<extra></extra>"
+            ),
+        ))
+
+        scatter.update_layout(
+            coloraxis_colorbar_title="Points",
+            showlegend=False,
+        )
+
+        st.plotly_chart(
+            style_plot(scatter, 420),
+            use_container_width=True,
+        )
+
+        best_attack = performance.loc[
+            performance["goals_for_per_match"].idxmax()
+        ]
+        best_defence = performance.loc[
+            performance["goals_against_per_match"].idxmin()
+        ]
+
+        st.caption(
+            f"INSIGHT · Best attack: {best_attack['team_name']} "
+            f"({best_attack['goals_for_per_match']:.2f}/match). "
+            f"Best defence: {best_defence['team_name']} "
+            f"({best_defence['goals_against_per_match']:.2f} conceded/match)."
+        )
+
+    with right:
+        section_heading(
+            "HOME VS AWAY",
+            "How the selected team performs at home compared with away.",
+        )
+
+        if home_away.empty:
+            st.warning("Home and away records are unavailable.")
+        else:
+            venue_chart = home_away.melt(
+                id_vars=["venue"],
+                value_vars=["wins", "draws", "losses"],
+                var_name="Result",
+                value_name="Matches",
+            )
+
+            venue_chart["Result"] = venue_chart["Result"].map({
+                "wins": "Wins",
+                "draws": "Draws",
+                "losses": "Losses",
+            })
+
+            venue_fig = px.bar(
+                venue_chart,
+                x="venue",
+                y="Matches",
+                color="Result",
+                barmode="group",
+                text="Matches",
+                color_discrete_map={
+                    "Wins": "#F04B27",
+                    "Draws": "#B7D83F",
+                    "Losses": "#3159D9",
+                },
+                labels={
+                    "venue": "Match location",
+                    "Matches": "Number of matches",
+                },
+            )
+
+            venue_fig.update_traces(
+                textposition="outside",
+                cliponaxis=False,
+                hovertemplate=(
+                    "<b>%{x}</b><br>"
+                    "%{fullData.name}: %{y} matches"
+                    "<extra></extra>"
+                ),
+            )
+            venue_fig.update_layout(
+                legend_title_text="Result",
+                legend=dict(
+                    font=dict(color="#171916", size=12),
+                    title=dict(font=dict(color="#171916")),
+                ),
+                yaxis=dict(rangemode="tozero"),
+            )
+
+            st.plotly_chart(
+                style_plot(venue_fig, 420),
+                use_container_width=True,
+            )
+
+            home_row = home_away[home_away["venue"] == "Home"]
+            away_row = home_away[home_away["venue"] == "Away"]
+
+            if not home_row.empty and not away_row.empty:
+                st.caption(
+                    f"INSIGHT · Home points: {int(home_row.iloc[0]['points'])} · "
+                    f"Away points: {int(away_row.iloc[0]['points'])}."
+                )
+
+    st.markdown("")
+    section_heading(
+        "THE POINTS RACE",
+        "Cumulative league points earned by the selected team as matchdays progress.",
+    )
+
+    if progress.empty:
+        st.caption("No matchday progression is available for this selection.")
+    else:
+        progress_fig = go.Figure()
+
+        progress_fig.add_trace(go.Scatter(
+            x=progress["matchday"],
+            y=progress["cumulative_points"],
+            mode="lines+markers",
+            line=dict(color="#F04B27", width=3),
+            marker=dict(size=7, color="#F04B27"),
+            customdata=progress[["matchday_points"]],
+            hovertemplate=(
+                "<b>Matchday %{x}</b><br>"
+                "Points earned this matchday: %{customdata[0]}<br>"
+                "Cumulative points: %{y}"
+                "<extra></extra>"
+            ),
+        ))
+
+        progress_fig.update_layout(
+            showlegend=False,
+            xaxis_title="Matchday",
+            yaxis_title="Cumulative league points",
+        )
+        progress_fig.update_xaxes(dtick=2)
+        progress_fig.update_yaxes(rangemode="tozero")
+
+        st.plotly_chart(
+            style_plot(progress_fig, 390),
+            use_container_width=True,
+        )
+
+        st.caption(
+            f"INSIGHT · {selected_team} earned "
+            f"{int(progress['cumulative_points'].iloc[-1])} points "
+            f"across {len(progress)} matchdays with recorded results."
+        )
+
+    st.markdown("")
+    section_heading(
+        "THE LEAGUE FIELD",
+        "Compare official points across teams in the selected competition.",
+    )
+
+    comparison_default = team_names[:5]
+    comparison_teams = st.multiselect(
+        "COMPARE TEAMS",
+        options=team_names,
+        default=comparison_default,
+        key="team_intelligence_comparison",
+    )
+
+    if comparison_teams:
+        comparison = performance[
+            performance["team_name"].isin(comparison_teams)
+        ].sort_values("official_points", ascending=True)
+
+        comparison_fig = px.bar(
+            comparison,
+            x="official_points",
+            y="team_name",
+            orientation="h",
+            text="official_points",
+            color="official_points",
+            color_continuous_scale=["#D8F36A", "#F04B27"],
+            hover_data={
+                "wins": True,
+                "draws": True,
+                "losses": True,
+                "goals_for": True,
+                "goals_against": True,
+            },
+            labels={
+                "official_points": "Official league points",
+                "team_name": "Team",
+            },
+        )
+
+        comparison_fig.update_traces(
+            textposition="outside",
+            cliponaxis=False,
+            hovertemplate=(
+                "<b>%{y}</b><br>"
+                "Official points: %{x}<br>"
+                "Wins: %{customdata[0]}<br>"
+                "Draws: %{customdata[1]}<br>"
+                "Losses: %{customdata[2]}"
+                "<extra></extra>"
+            ),
+        )
+        comparison_fig.update_layout(
+            showlegend=False,
+            coloraxis_showscale=False,
+        )
+        comparison_fig.update_xaxes(rangemode="tozero")
+
+        st.plotly_chart(
+            style_plot(comparison_fig, max(330, 48 * len(comparison))),
+            use_container_width=True,
+        )
+    else:
+        st.caption("Select at least one team to display the comparison.")
+
+    st.markdown("")
+    section_heading(
+        "FULL TEAM PERFORMANCE",
+        "Match-derived statistics alongside official league points.",
+    )
+
+    table = performance[[
+        "team_name",
+        "played",
+        "wins",
+        "draws",
+        "losses",
+        "goals_for",
+        "goals_against",
+        "goal_difference",
+        "calculated_points",
+        "official_points",
+    ]].copy()
+
+    table = table.rename(columns={
+        "team_name": "Team",
+        "played": "P",
+        "wins": "W",
+        "draws": "D",
+        "losses": "L",
+        "goals_for": "GF",
+        "goals_against": "GA",
+        "goal_difference": "GD",
+        "calculated_points": "Calculated PTS",
+        "official_points": "Official PTS",
+    })
+
+    st.dataframe(
+        table,
+        hide_index=True,
+        use_container_width=True,
+        height=440,
+    )
+
+    point_mismatches = int(
+        (performance["calculated_points"] != performance["official_points"]).sum()
+    )
+
+    if point_mismatches == 0:
+        st.caption(
+            "DATA CHECK · Calculated match points agree with official standings "
+            "for all teams in this selection."
+        )
+    else:
+        st.warning(
+            f"DATA CHECK · {point_mismatches} team point totals differ "
+            "from official standings. Review the source reconciliation."
+        )
+
+    st.markdown("---")
+    st.caption(
+        "TOUCHLINE//IQ · Team statistics are calculated from completed PostgreSQL fixtures. "
+        "Official points are sourced from reconciled table_validation records."
+    )
+
+
+
 def main():
     try:
         with engine.connect() as connection:
@@ -323,6 +851,15 @@ def main():
         st.caption("DATA SOURCE · PostgreSQL")
         st.caption("OPENLIGADB · 2010–2025")
         st.caption("TOUCHLINE//IQ | ANALYTICS")
+
+    league_name = "BUNDESLIGA 1" if league == "bl1" else "BUNDESLIGA 2"
+    season_label = f"{season}/{str(season + 1)[-2:]}"
+
+    if page == "Team Intelligence":
+        render_team_intelligence(
+            league, season, league_name, season_label
+        )
+        st.stop()
 
     if page != "Overview":
         st.markdown(
@@ -658,3 +1195,12 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+
+
+
+
+
+
+

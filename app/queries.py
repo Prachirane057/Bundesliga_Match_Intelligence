@@ -161,3 +161,219 @@ def get_database_counts():
             (SELECT COUNT(*) FROM elo_rating) AS elo_records,
             (SELECT COUNT(*) FROM sim_results) AS simulation_records
     """).iloc[0]
+
+# ============================================================
+# TEAM INTELLIGENCE QUERIES
+# ============================================================
+
+def get_team_performance(league, season):
+    return read_query("""
+        WITH team_match_results AS (
+            SELECT
+                home_team_id AS team_id,
+                home_goals_ft AS goals_for,
+                away_goals_ft AS goals_against,
+                CASE
+                    WHEN home_goals_ft > away_goals_ft THEN 'W'
+                    WHEN home_goals_ft = away_goals_ft THEN 'D'
+                    ELSE 'L'
+                END AS result,
+                CASE
+                    WHEN home_goals_ft > away_goals_ft THEN 3
+                    WHEN home_goals_ft = away_goals_ft THEN 1
+                    ELSE 0
+                END AS points
+            FROM fact_match
+            WHERE league_shortcut = :league
+              AND season_start_year = :season
+              AND is_finished = TRUE
+              AND home_goals_ft IS NOT NULL
+              AND away_goals_ft IS NOT NULL
+
+            UNION ALL
+
+            SELECT
+                away_team_id AS team_id,
+                away_goals_ft AS goals_for,
+                home_goals_ft AS goals_against,
+                CASE
+                    WHEN away_goals_ft > home_goals_ft THEN 'W'
+                    WHEN away_goals_ft = home_goals_ft THEN 'D'
+                    ELSE 'L'
+                END AS result,
+                CASE
+                    WHEN away_goals_ft > home_goals_ft THEN 3
+                    WHEN away_goals_ft = home_goals_ft THEN 1
+                    ELSE 0
+                END AS points
+            FROM fact_match
+            WHERE league_shortcut = :league
+              AND season_start_year = :season
+              AND is_finished = TRUE
+              AND home_goals_ft IS NOT NULL
+              AND away_goals_ft IS NOT NULL
+        ),
+        team_totals AS (
+            SELECT
+                team_id,
+                COUNT(*) AS played,
+                COUNT(*) FILTER (WHERE result = 'W') AS wins,
+                COUNT(*) FILTER (WHERE result = 'D') AS draws,
+                COUNT(*) FILTER (WHERE result = 'L') AS losses,
+                SUM(goals_for) AS goals_for,
+                SUM(goals_against) AS goals_against,
+                SUM(points) AS calculated_points
+            FROM team_match_results
+            GROUP BY team_id
+        )
+        SELECT
+            t.team_id,
+            t.team_name,
+            COALESCE(x.played, 0) AS played,
+            COALESCE(x.wins, 0) AS wins,
+            COALESCE(x.draws, 0) AS draws,
+            COALESCE(x.losses, 0) AS losses,
+            COALESCE(x.goals_for, 0) AS goals_for,
+            COALESCE(x.goals_against, 0) AS goals_against,
+            COALESCE(x.goals_for, 0) -
+                COALESCE(x.goals_against, 0) AS goal_difference,
+            COALESCE(x.calculated_points, 0) AS calculated_points,
+            v.official_points,
+            ROUND(
+                COALESCE(x.goals_for, 0)::numeric /
+                NULLIF(x.played, 0), 2
+            ) AS goals_for_per_match,
+            ROUND(
+                COALESCE(x.goals_against, 0)::numeric /
+                NULLIF(x.played, 0), 2
+            ) AS goals_against_per_match
+        FROM table_validation v
+        JOIN dim_team t ON t.team_id = v.team_id
+        LEFT JOIN team_totals x ON x.team_id = t.team_id
+        WHERE v.league_shortcut = :league
+          AND v.season_start_year = :season
+        ORDER BY
+            v.official_points DESC,
+            v.official_goal_difference DESC,
+            v.official_goals_for DESC,
+            t.team_name
+    """, {"league": league, "season": season})
+
+
+def get_team_home_away(league, season, team_id):
+    return read_query("""
+        WITH venue_results AS (
+            SELECT
+                home_team_id AS team_id,
+                'Home' AS venue,
+                home_goals_ft AS goals_for,
+                away_goals_ft AS goals_against
+            FROM fact_match
+            WHERE league_shortcut = :league
+              AND season_start_year = :season
+              AND is_finished = TRUE
+              AND home_goals_ft IS NOT NULL
+              AND away_goals_ft IS NOT NULL
+
+            UNION ALL
+
+            SELECT
+                away_team_id AS team_id,
+                'Away' AS venue,
+                away_goals_ft AS goals_for,
+                home_goals_ft AS goals_against
+            FROM fact_match
+            WHERE league_shortcut = :league
+              AND season_start_year = :season
+              AND is_finished = TRUE
+              AND home_goals_ft IS NOT NULL
+              AND away_goals_ft IS NOT NULL
+        )
+        SELECT
+            venue,
+            COUNT(*) AS played,
+            COUNT(*) FILTER (
+                WHERE goals_for > goals_against
+            ) AS wins,
+            COUNT(*) FILTER (
+                WHERE goals_for = goals_against
+            ) AS draws,
+            COUNT(*) FILTER (
+                WHERE goals_for < goals_against
+            ) AS losses,
+            SUM(goals_for) AS goals_for,
+            SUM(goals_against) AS goals_against,
+            SUM(
+                CASE
+                    WHEN goals_for > goals_against THEN 3
+                    WHEN goals_for = goals_against THEN 1
+                    ELSE 0
+                END
+            ) AS points
+        FROM venue_results
+        WHERE team_id = :team_id
+        GROUP BY venue
+        ORDER BY CASE WHEN venue = 'Home' THEN 1 ELSE 2 END
+    """, {
+        "league": league,
+        "season": season,
+        "team_id": team_id,
+    })
+
+
+def get_team_matchday_progress(league, season, team_id):
+    return read_query("""
+        WITH team_fixtures AS (
+            SELECT
+                matchday,
+                CASE
+                    WHEN home_goals_ft > away_goals_ft THEN 3
+                    WHEN home_goals_ft = away_goals_ft THEN 1
+                    ELSE 0
+                END AS points
+            FROM fact_match
+            WHERE league_shortcut = :league
+              AND season_start_year = :season
+              AND home_team_id = :team_id
+              AND is_finished = TRUE
+              AND home_goals_ft IS NOT NULL
+              AND away_goals_ft IS NOT NULL
+
+            UNION ALL
+
+            SELECT
+                matchday,
+                CASE
+                    WHEN away_goals_ft > home_goals_ft THEN 3
+                    WHEN away_goals_ft = home_goals_ft THEN 1
+                    ELSE 0
+                END AS points
+            FROM fact_match
+            WHERE league_shortcut = :league
+              AND season_start_year = :season
+              AND away_team_id = :team_id
+              AND is_finished = TRUE
+              AND home_goals_ft IS NOT NULL
+              AND away_goals_ft IS NOT NULL
+        ),
+        matchday_totals AS (
+            SELECT
+                matchday,
+                SUM(points) AS matchday_points
+            FROM team_fixtures
+            GROUP BY matchday
+        )
+        SELECT
+            matchday,
+            matchday_points,
+            SUM(matchday_points) OVER (
+                ORDER BY matchday
+                ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+            ) AS cumulative_points
+        FROM matchday_totals
+        ORDER BY matchday
+    """, {
+        "league": league,
+        "season": season,
+        "team_id": team_id,
+    })
