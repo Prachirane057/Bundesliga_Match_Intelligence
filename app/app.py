@@ -1,4 +1,5 @@
-﻿# TOUCHLINE//IQ - Bundesliga Match Intelligence
+import textwrap
+# TOUCHLINE//IQ - Bundesliga Match Intelligence
 
 import sys
 from pathlib import Path
@@ -21,6 +22,28 @@ from queries import (
     get_standings,
     get_recent_matches,
     get_database_counts,
+    get_match_centre_matchdays,
+    get_match_centre_teams,
+    get_match_centre_metrics,
+    get_match_centre_matches,
+    get_match_goal_timeline,
+    get_elo_rankings,
+    get_elo_history,
+    get_simulation_snapshots,
+    get_season_simulation,
+    get_goal_overview,
+    get_goal_timing,
+    get_top_scorers,
+    get_team_goal_stats,
+    get_goal_records,
+    get_dq_summary,
+    get_latest_dq_results,
+    get_etl_summary,
+    get_etl_history,
+    get_data_inventory,
+    get_rejected_goal_records,
+    get_standings_quality,
+    get_standings_quality_issues,
 )
 
 st.set_page_config(
@@ -408,6 +431,837 @@ def cached_team_progress(league, season, team_id):
     return get_team_matchday_progress(league, season, team_id)
 
 
+
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_elo_rankings(league, season):
+    return get_elo_rankings(league, season)
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_elo_history(league, season, team_id):
+    return get_elo_history(league, season, team_id)
+
+
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_simulation_snapshots(league, season):
+    return get_simulation_snapshots(league, season)
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_season_simulation(league, season, matchday):
+    return get_season_simulation(league, season, matchday)
+
+
+def render_season_simulator(league, season, league_name, season_label):
+
+    st.markdown(
+        '<div class="eyebrow">TOUCHLINE//IQ / MONTE CARLO MODEL</div>',
+        unsafe_allow_html=True
+    )
+    st.title("SEASON SIMULATOR")
+    st.caption(
+        f"{league_name} ? {season_label} ? Probabilistic season outcome projections"
+    )
+
+    snapshots = cached_simulation_snapshots(league, season)
+
+    if snapshots.empty:
+        st.warning("No simulation snapshots are available for this league and season.")
+        return
+
+    snapshots = snapshots.copy()
+    snapshots["as_of_matchday"] = pd.to_numeric(
+        snapshots["as_of_matchday"], errors="coerce"
+    )
+    snapshots = snapshots.dropna(subset=["as_of_matchday"])
+
+    if snapshots.empty:
+        st.warning("No valid simulation snapshots were found.")
+        return
+
+    available_days = sorted(
+        snapshots["as_of_matchday"].astype(int).unique().tolist()
+    )
+
+    selected_matchday = st.selectbox(
+        "SIMULATION SNAPSHOT",
+        available_days,
+        index=len(available_days) - 1,
+        format_func=lambda x: f"After Matchday {x}",
+        key="season_simulator_snapshot"
+    )
+
+    data = cached_season_simulation(
+        league, season, int(selected_matchday)
+    )
+
+    if data.empty:
+        st.warning("No team-level simulation results found for this snapshot.")
+        return
+
+    data = data.copy()
+
+    numeric_columns = [
+        "expected_points",
+        "p_title",
+        "p_top4",
+        "p_relegation",
+        "n_sims"
+    ]
+
+    for column in numeric_columns:
+        data[column] = pd.to_numeric(data[column], errors="coerce")
+
+    data = data.dropna(
+        subset=["expected_points", "p_title", "p_top4", "p_relegation"]
+    )
+
+    if data.empty:
+        st.warning("Simulation results contain no usable probability values.")
+        return
+
+    data["title_pct"] = data["p_title"] * 100
+    data["top4_pct"] = data["p_top4"] * 100
+    data["relegation_pct"] = data["p_relegation"] * 100
+
+    title_leader = data.loc[data["p_title"].idxmax()]
+    top4_leader = data.loc[data["p_top4"].idxmax()]
+    relegation_leader = data.loc[data["p_relegation"].idxmax()]
+    points_leader = data.loc[data["expected_points"].idxmax()]
+
+    snapshot_info = snapshots[
+        snapshots["as_of_matchday"].astype(int) == int(selected_matchday)
+    ].iloc[0]
+
+    st.markdown(
+        f"""
+        <div style="
+            background:#20251F;
+            color:#F7F7F1;
+            padding:18px 22px;
+            border-left:5px solid #D8F36A;
+            margin:12px 0 22px 0;
+            border-radius:4px;">
+            <div style="font-size:11px;letter-spacing:2px;color:#D8F36A;">
+                MODEL SNAPSHOT
+            </div>
+            <div style="font-size:22px;font-weight:800;margin-top:5px;">
+                AFTER MATCHDAY {int(selected_matchday)}
+            </div>
+            <div style="font-size:12px;color:#C5C9C0;margin-top:5px;">
+                {int(snapshot_info["n_sims"]):,} Monte Carlo simulations
+                ? {len(data)} clubs evaluated
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    c1, c2, c3, c4 = st.columns(4)
+
+    c1.metric(
+        "TITLE FAVOURITE",
+        title_leader["short_name"],
+        f'{title_leader["title_pct"]:.1f}% chance'
+    )
+
+    c2.metric(
+        "TOP 4 FAVOURITE",
+        top4_leader["short_name"],
+        f'{top4_leader["top4_pct"]:.1f}% chance'
+    )
+
+    c3.metric(
+        "RELEGATION RISK",
+        relegation_leader["short_name"],
+        f'{relegation_leader["relegation_pct"]:.1f}% chance'
+    )
+
+    c4.metric(
+        "PROJECTED POINTS LEADER",
+        points_leader["short_name"],
+        f'{points_leader["expected_points"]:.1f} expected points'
+    )
+
+    st.divider()
+
+    # Title probability
+    left, right = st.columns(2)
+
+    with left:
+        st.subheader("TITLE CONTENDERS")
+        st.caption("Probability of finishing as league champion")
+
+        title_chart = data.nlargest(10, "p_title").sort_values("title_pct")
+
+        fig_title = px.bar(
+            title_chart,
+            x="title_pct",
+            y="team_name",
+            orientation="h",
+            text="title_pct",
+            color="title_pct",
+            color_continuous_scale=["#B7C9BE", "#174B38", "#F28C28"]
+        )
+
+        fig_title.update_traces(
+            texttemplate="%{text:.1f}%",
+            textposition="outside",
+            cliponaxis=False
+        )
+
+        fig_title.update_layout(
+            height=420,
+            showlegend=False,
+            coloraxis_showscale=False,
+            xaxis_title="Title Probability (%)",
+            yaxis_title="",
+            margin=dict(l=10, r=45, t=15, b=10)
+        )
+
+        st.plotly_chart(fig_title, width="stretch")
+
+    with right:
+        st.subheader("TOP FOUR PROJECTION")
+        st.caption("Probability of securing a top-four finish")
+
+        top4_chart = data.nlargest(10, "p_top4").sort_values("top4_pct")
+
+        fig_top4 = px.bar(
+            top4_chart,
+            x="top4_pct",
+            y="team_name",
+            orientation="h",
+            text="top4_pct",
+            color="top4_pct",
+            color_continuous_scale=["#B7C9BE", "#3159D9", "#174B38"]
+        )
+
+        fig_top4.update_traces(
+            texttemplate="%{text:.1f}%",
+            textposition="outside",
+            cliponaxis=False
+        )
+
+        fig_top4.update_layout(
+            height=420,
+            showlegend=False,
+            coloraxis_showscale=False,
+            xaxis_title="Top Four Probability (%)",
+            yaxis_title="",
+            margin=dict(l=10, r=45, t=15, b=10)
+        )
+
+        st.plotly_chart(fig_top4, width="stretch")
+
+    st.divider()
+
+    # Relegation risk and projected points
+    left, right = st.columns(2)
+
+    with left:
+        st.subheader("RELEGATION WATCH")
+        st.caption("Clubs with the highest projected relegation probability")
+
+        risk_chart = data.nlargest(
+            10, "p_relegation"
+        ).sort_values("relegation_pct")
+
+        fig_risk = px.bar(
+            risk_chart,
+            x="relegation_pct",
+            y="team_name",
+            orientation="h",
+            text="relegation_pct",
+            color="relegation_pct",
+            color_continuous_scale=["#F4C7A1", "#F04B27", "#8D2418"]
+        )
+
+        fig_risk.update_traces(
+            texttemplate="%{text:.1f}%",
+            textposition="outside",
+            cliponaxis=False
+        )
+
+        fig_risk.update_layout(
+            height=420,
+            showlegend=False,
+            coloraxis_showscale=False,
+            xaxis_title="Relegation Probability (%)",
+            yaxis_title="",
+            margin=dict(l=10, r=45, t=15, b=10)
+        )
+
+        st.plotly_chart(fig_risk, width="stretch")
+
+    with right:
+        st.subheader("PROJECTED FINAL POINTS")
+        st.caption("Expected points at the end of the season")
+
+        points_chart = data.sort_values("expected_points")
+
+        fig_points = px.bar(
+            points_chart,
+            x="expected_points",
+            y="team_name",
+            orientation="h",
+            text="expected_points",
+            color="expected_points",
+            color_continuous_scale=["#B7C9BE", "#174B38", "#D8F36A"]
+        )
+
+        fig_points.update_traces(
+            texttemplate="%{text:.1f}",
+            textposition="outside",
+            cliponaxis=False
+        )
+
+        fig_points.update_layout(
+            height=420,
+            showlegend=False,
+            coloraxis_showscale=False,
+            xaxis_title="Expected Final Points",
+            yaxis_title="",
+            margin=dict(l=10, r=45, t=15, b=10)
+        )
+
+        st.plotly_chart(fig_points, width="stretch")
+
+    st.divider()
+
+    st.subheader("COMPLETE SIMULATION TABLE")
+    st.caption(
+        "All clubs ranked by projected title probability. "
+        "Probabilities represent the selected matchday snapshot."
+    )
+
+    display = data.sort_values(
+        ["p_title", "expected_points"],
+        ascending=[False, False]
+    )[
+        [
+            "team_name",
+            "expected_points",
+            "title_pct",
+            "top4_pct",
+            "relegation_pct",
+            "n_sims"
+        ]
+    ].copy()
+
+    display.columns = [
+        "Club",
+        "Expected Final Points",
+        "Title Chance (%)",
+        "Top 4 Chance (%)",
+        "Relegation Chance (%)",
+        "Simulations"
+    ]
+
+    for column in [
+        "Expected Final Points",
+        "Title Chance (%)",
+        "Top 4 Chance (%)",
+        "Relegation Chance (%)"
+    ]:
+        display[column] = display[column].round(2)
+
+    st.dataframe(
+        display,
+        width="stretch",
+        hide_index=True
+    )
+
+    st.divider()
+
+    st.subheader("HOW THE MODEL WORKS")
+
+    st.markdown("""
+    - **Monte Carlo approach:** The model runs thousands of possible
+      remaining-season outcomes.
+    - **Match strength:** Team attacking and defensive strengths are
+      estimated using matches available up to the selected snapshot.
+    - **Poisson goal model:** Future match goals are simulated using
+      estimated scoring rates.
+    - **Current season position:** Existing points and goal difference
+      are carried into each simulated season outcome.
+    - **Competition outcomes:** Final rankings are evaluated using
+      Bundesliga points and goal-difference tiebreakers.
+    """)
+
+    st.caption(
+        "MODEL NOTE / These are historical season snapshots, not live forecasts. "
+        "Probabilities are estimates from the stored simulation run and "
+        "are not guarantees of actual outcomes."
+    )
+
+
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_goal_overview(league, season):
+    return get_goal_overview(league, season)
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_goal_timing(league, season):
+    return get_goal_timing(league, season)
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_top_scorers(league, season):
+    return get_top_scorers(league, season)
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_team_goal_stats(league, season):
+    return get_team_goal_stats(league, season)
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_goal_records(league, season):
+    return get_goal_records(league, season)
+
+
+def render_goal_intelligence(league, season, league_name, season_label):
+
+    st.markdown(
+        '<div class="eyebrow">TOUCHLINE//IQ / SCORING ANALYTICS</div>',
+        unsafe_allow_html=True
+    )
+    st.title("GOAL INTELLIGENCE")
+    st.caption(
+        f"{league_name} ? {season_label} ? Scoring patterns, players and clubs"
+    )
+
+    overview = cached_goal_overview(league, season)
+
+    if overview.empty:
+        st.warning("No goal overview data is available for this selection.")
+        return
+
+    summary = overview.iloc[0]
+    total_goals = int(summary["total_goals"] or 0)
+    matches = int(summary["matches"] or 0)
+
+    if total_goals == 0:
+        st.info("No recorded goals are available for this league and season.")
+        return
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("TOTAL GOALS", f"{total_goals:,}")
+    c2.metric("GOALS PER MATCH", f'{float(summary["goals_per_match"] or 0):.2f}')
+    c3.metric("MATCHES ANALYSED", f"{matches:,}")
+    c4.metric("PENALTY GOALS", f'{int(summary["penalty_goals"] or 0):,}')
+
+    st.divider()
+
+    left, right = st.columns(2)
+
+    with left:
+        st.subheader("WHEN GOALS HAPPEN")
+        st.caption("Distribution of goals across 15-minute match intervals")
+
+        timing = cached_goal_timing(league, season)
+        if timing.empty:
+            st.info("Goal timing data is unavailable.")
+        else:
+            timing = timing[timing["time_period"] != "Unknown"].copy()
+            fig_timing = px.bar(
+                timing,
+                x="time_period",
+                y="goals",
+                text="goals",
+                color="goals",
+                color_continuous_scale=["#B7C9BE", "#174B38", "#F04B27"]
+            )
+            fig_timing.update_traces(textposition="outside", cliponaxis=False)
+            fig_timing.update_layout(
+                height=370,
+                showlegend=False,
+                coloraxis_showscale=False,
+                xaxis_title="Match Minute",
+                yaxis_title="Goals",
+                margin=dict(l=10, r=15, t=15, b=10)
+            )
+            st.plotly_chart(fig_timing, width="stretch")
+
+    with right:
+        st.subheader("HALF-TIME SCORING SPLIT")
+        st.caption("Goals scored before and after the half-time interval")
+
+        half_data = pd.DataFrame({
+            "Half": ["First Half", "Second Half"],
+            "Goals": [
+                int(summary["first_half_goals"] or 0),
+                int(summary["second_half_goals"] or 0)
+            ]
+        })
+        fig_half = px.pie(
+            half_data,
+            names="Half",
+            values="Goals",
+            hole=0.58,
+            color="Half",
+            color_discrete_map={
+                "First Half": "#3159D9",
+                "Second Half": "#F04B27"
+            }
+        )
+        fig_half.update_traces(
+            textposition="outside",
+            textinfo="label+percent+value"
+        )
+        fig_half.update_layout(
+            height=370,
+            margin=dict(l=10, r=10, t=15, b=10),
+            showlegend=False
+        )
+        st.plotly_chart(fig_half, width="stretch")
+
+    st.divider()
+
+    left, right = st.columns(2)
+
+    with left:
+        st.subheader("TOP GOAL SCORERS")
+        st.caption("Leading scorers in the selected season")
+
+        scorers = cached_top_scorers(league, season)
+        if scorers.empty:
+            st.info("No named scorer records are available.")
+        else:
+            scorer_chart = scorers.head(10).sort_values("goals")
+            fig_scorers = px.bar(
+                scorer_chart,
+                x="goals",
+                y="scorer_name",
+                orientation="h",
+                text="goals",
+                hover_data=["team_name", "penalties"],
+                color="goals",
+                color_continuous_scale=["#B7C9BE", "#174B38", "#D8F36A"]
+            )
+            fig_scorers.update_traces(
+                textposition="outside",
+                cliponaxis=False
+            )
+            fig_scorers.update_layout(
+                height=430,
+                showlegend=False,
+                coloraxis_showscale=False,
+                xaxis_title="Goals",
+                yaxis_title="",
+                margin=dict(l=10, r=35, t=15, b=10)
+            )
+            st.plotly_chart(fig_scorers, width="stretch")
+
+    with right:
+        st.subheader("CLUB SCORING POWER")
+        st.caption("Goals scored versus goals conceded")
+
+        team_stats = cached_team_goal_stats(league, season)
+        if team_stats.empty:
+            st.info("Team scoring statistics are unavailable.")
+        else:
+            fig_teams = px.scatter(
+                team_stats,
+                x="goals_scored",
+                y="goals_conceded",
+                text="team_name",
+                size="matches_played",
+                hover_data=["scoring_rate"],
+                labels={
+                    "goals_scored": "Goals Scored",
+                    "goals_conceded": "Goals Conceded"
+                }
+            )
+            fig_teams.update_traces(
+                textposition="top center",
+                marker=dict(
+                    color="#F04B27",
+                    line=dict(width=1, color="#20251F")
+                )
+            )
+            fig_teams.update_layout(
+                height=430,
+                margin=dict(l=10, r=10, t=15, b=10)
+            )
+            st.plotly_chart(fig_teams, width="stretch")
+
+    st.divider()
+
+    st.subheader("CLUB GOAL LEADERBOARD")
+    st.caption("Season scoring and defensive record for every club")
+
+    team_stats = cached_team_goal_stats(league, season)
+    if not team_stats.empty:
+        team_display = team_stats.copy()
+        team_display.columns = [
+            "Club",
+            "Goals Scored",
+            "Goals Conceded",
+            "Matches Played",
+            "Goals per Match"
+        ]
+        st.dataframe(
+            team_display,
+            width="stretch",
+            hide_index=True
+        )
+
+    st.divider()
+
+    st.subheader("GOAL EVENT BREAKDOWN")
+    b1, b2, b3, b4 = st.columns(4)
+    b1.metric("HOME GOALS", f'{int(summary["home_goals"] or 0):,}')
+    b2.metric("AWAY GOALS", f'{int(summary["away_goals"] or 0):,}')
+    b3.metric("OWN GOALS", f'{int(summary["own_goals"] or 0):,}')
+    b4.metric("EXTRA-TIME GOALS", f'{int(summary["extra_time_goals"] or 0):,}')
+
+    st.divider()
+
+    st.subheader("COMPLETE GOAL RECORDS")
+    st.caption("Recorded goal events in the selected league and season")
+
+    records = cached_goal_records(league, season)
+    if records.empty:
+        st.info("No goal event records found.")
+    else:
+        display = records.copy()
+        display["kickoff_utc"] = pd.to_datetime(
+            display["kickoff_utc"], errors="coerce"
+        ).dt.strftime("%d %b %Y")
+        display = display.rename(columns={
+            "matchday": "Matchday",
+            "kickoff_utc": "Match Date",
+            "minute": "Minute",
+            "scorer_name": "Scorer",
+            "scoring_team": "Scoring Club",
+            "home_team": "Home Club",
+            "away_team": "Away Club",
+            "home_goals_ft": "Home FT",
+            "away_goals_ft": "Away FT",
+            "score_home_after": "Home Score After",
+            "score_away_after": "Away Score After",
+            "is_penalty": "Penalty",
+            "is_own_goal": "Own Goal",
+            "is_overtime": "Extra Time"
+        })
+        st.dataframe(
+            display,
+            width="stretch",
+            hide_index=True
+        )
+
+    st.caption(
+        "MODEL NOTE / Goal events are sourced from fact_goal and matched "
+        "to completed fixtures in fact_match. Own goals are excluded from "
+        "the individual top-scorer chart."
+    )
+
+
+def render_elo_rankings(league, season, league_name, season_label):
+
+    rankings = cached_elo_rankings(league, season)
+
+    st.markdown(
+        '<div class="eyebrow">TOUCHLINE//IQ / PERFORMANCE MODEL</div>',
+        unsafe_allow_html=True
+    )
+
+    st.title("ELO RANKINGS")
+    st.caption(
+        f"{league_name} · {season_label} · Club strength based on match results"
+    )
+
+    if rankings.empty:
+        st.warning("No Elo ranking data available for this selection.")
+        return
+
+    rankings = rankings.copy()
+    rankings["elo_rating"] = pd.to_numeric(
+        rankings["elo_rating"], errors="coerce"
+    )
+
+    top_team = rankings.iloc[0]
+    average_elo = rankings["elo_rating"].mean()
+
+    col1, col2, col3, col4 = st.columns(4)
+
+    col1.metric(
+        "TOP RATED CLUB",
+        top_team["short_name"]
+    )
+
+    col2.metric(
+        "HIGHEST ELO",
+        f'{top_team["elo_rating"]:.2f}'
+    )
+
+    col3.metric(
+        "AVERAGE ELO",
+        f"{average_elo:.2f}"
+    )
+
+    col4.metric(
+        "RANKED CLUBS",
+        len(rankings)
+    )
+
+    st.divider()
+
+    left, right = st.columns([1.15, 1])
+
+    with left:
+        st.subheader("POWER RANKINGS")
+        st.caption("Top 10 clubs by latest Elo rating")
+
+        top10 = rankings.head(10).sort_values("elo_rating")
+
+        fig = px.bar(
+            top10,
+            x="elo_rating",
+            y="team_name",
+            orientation="h",
+            text="elo_rating",
+            color="elo_rating",
+            color_continuous_scale=["#B7C9BE", "#174B38", "#F28C28"]
+        )
+
+        fig.update_traces(
+            texttemplate="%{text:.1f}",
+            textposition="outside",
+            cliponaxis=False
+        )
+
+        fig.update_layout(
+            height=420,
+            showlegend=False,
+            coloraxis_showscale=False,
+            xaxis_title="Elo Rating",
+            yaxis_title="",
+            margin=dict(l=10, r=45, t=15, b=10)
+        )
+
+        st.plotly_chart(fig, width="stretch")
+
+    with right:
+        st.subheader("CLUB RATING JOURNEY")
+        st.caption("Track how a club's Elo rating changed across matches")
+
+        selected_team = st.selectbox(
+            "Select club",
+            rankings["team_name"].tolist(),
+            key="elo_selected_team"
+        )
+
+        selected_row = rankings[
+            rankings["team_name"] == selected_team
+        ].iloc[0]
+
+        history = cached_elo_history(
+            league,
+            season,
+            int(selected_row["team_id"])
+        )
+
+        if history.empty:
+            st.info("No rating history available for this club.")
+        else:
+            history = history.copy()
+            history["kickoff_utc"] = pd.to_datetime(
+                history["kickoff_utc"]
+            )
+            history["rating_after"] = pd.to_numeric(
+                history["rating_after"], errors="coerce"
+            )
+
+            fig_history = px.line(
+                history,
+                x="kickoff_utc",
+                y="rating_after",
+                markers=True,
+                hover_data=[
+                    "matchday",
+                    "opponent",
+                    "goals_for",
+                    "goals_against",
+                    "rating_before"
+                ],
+                labels={
+                    "kickoff_utc": "Match Date",
+                    "rating_after": "Elo Rating",
+                    "matchday": "Matchday",
+                    "opponent": "Opponent",
+                    "goals_for": "Goals For",
+                    "goals_against": "Goals Against"
+                }
+            )
+
+            fig_history.update_traces(
+                line=dict(width=3),
+                marker=dict(size=6)
+            )
+
+            fig_history.update_layout(
+                height=420,
+                showlegend=False,
+                margin=dict(l=10, r=10, t=15, b=10)
+            )
+
+            st.plotly_chart(fig_history, width="stretch")
+
+            rating_change = (
+                float(history.iloc[-1]["rating_after"])
+                - float(history.iloc[0]["rating_before"])
+            )
+
+            st.metric(
+                "SEASON RATING CHANGE",
+                f"{rating_change:+.2f}"
+            )
+
+    st.divider()
+
+    st.subheader("COMPLETE CLUB RANKINGS")
+    st.caption("Latest Elo rating after each club's most recent completed match")
+
+    display_rankings = rankings[
+        [
+            "ranking",
+            "team_name",
+            "elo_rating",
+            "latest_matchday",
+            "latest_match_date"
+        ]
+    ].copy()
+
+    display_rankings.columns = [
+        "Rank",
+        "Club",
+        "Elo Rating",
+        "Latest Matchday",
+        "Latest Match Date"
+    ]
+
+    display_rankings["Latest Match Date"] = pd.to_datetime(
+        display_rankings["Latest Match Date"]
+    ).dt.strftime("%d %b %Y")
+
+    st.dataframe(
+        display_rankings,
+        width="stretch",
+        hide_index=True
+    )
+
+    st.caption(
+        "MODEL NOTE / Ratings are sourced from the PostgreSQL elo_rating "
+        "table and represent each club's latest completed match in the selected season."
+    )
+
 def render_team_intelligence(league, season, league_name, season_label):
     performance = cached_team_performance(league, season)
 
@@ -793,6 +1647,789 @@ def render_team_intelligence(league, season, league_name, season_label):
 
 
 
+def render_match_centre(league, season, league_name, season_label):
+
+    matchdays = get_match_centre_matchdays(league, season)
+    teams = get_match_centre_teams(league, season)
+
+    st.html(f"""
+    <div class="hero">
+        <span class="hero-tag">MATCH CENTRE / {season_label}</span>
+        <h1>EVERY MATCH.<br>EVERY MOMENT.</h1>
+        <p>{league_name} · Results, match reports and goal-by-goal action.</p>
+    </div>
+    """)
+
+    team_lookup = {
+        int(row.team_id): row.team_name
+        for row in teams.itertuples(index=False)
+    }
+
+    matchday_options = [None] + [
+        int(value) for value in matchdays["matchday"].tolist()
+    ]
+
+    team_options = [None] + list(team_lookup.keys())
+
+    f1, f2 = st.columns(2)
+
+    with f1:
+        selected_matchday = st.selectbox(
+            "FILTER BY MATCHDAY",
+            options=matchday_options,
+            format_func=lambda value: (
+                "All matchdays"
+                if value is None
+                else f"Matchday {value}"
+            ),
+            key="match_centre_matchday",
+        )
+
+    with f2:
+        selected_team_id = st.selectbox(
+            "FILTER BY TEAM",
+            options=team_options,
+            format_func=lambda value: (
+                "All teams"
+                if value is None
+                else team_lookup[value]
+            ),
+            key="match_centre_team",
+        )
+
+    metrics = get_match_centre_metrics(
+        league,
+        season,
+        selected_matchday,
+        selected_team_id,
+    )
+
+    matches = get_match_centre_matches(
+        league,
+        season,
+        selected_matchday,
+        selected_team_id,
+    )
+
+    st.markdown(
+        f'<div class="eyebrow">{league_name} / {season_label} / MATCH REPORT</div>',
+        unsafe_allow_html=True,
+    )
+
+    k1, k2, k3, k4 = st.columns(4)
+
+    metric_cards = [
+        (
+            "MATCHES",
+            int(metrics["matches"]),
+            "Completed fixtures",
+            "#F04B27",
+        ),
+        (
+            "GOALS",
+            int(metrics["goals"]),
+            "Goals in selected matches",
+            "#3159D9",
+        ),
+        (
+            "GOALS / MATCH",
+            f'{float(metrics["goals_per_match"]):.2f}',
+            "Average scoring",
+            "#237A4B",
+        ),
+        (
+            "HOME WIN RATE",
+            f'{float(metrics["home_win_pct"]):.1f}%',
+            "Share of home victories",
+            "#B0CF36",
+        ),
+    ]
+
+    for column, card in zip([k1, k2, k3, k4], metric_cards):
+        with column:
+            metric_card(*card)
+
+    st.markdown("")
+
+    section_heading(
+        "THE RESULTS BOARD",
+        "Completed fixtures matching your selected competition, season and filters.",
+    )
+
+    if matches.empty:
+        st.caption("No completed fixtures match the selected filters.")
+        return
+
+    display_matches = matches.copy()
+
+    display_matches["Kick-off (IST)"] = (
+        pd.to_datetime(display_matches["kickoff_utc"], utc=True)
+        .dt.tz_convert("Asia/Kolkata")
+        .dt.strftime("%d %b %Y · %I:%M %p")
+    )
+
+    display_matches["Score"] = (
+        display_matches["home_goals"].astype(int).astype(str)
+        + " – "
+        + display_matches["away_goals"].astype(int).astype(str)
+    )
+
+    display_matches["Venue"] = display_matches.apply(
+        lambda row: (
+            row["stadium"]
+            if not row["city"]
+            else f'{row["stadium"]}, {row["city"]}'
+        ),
+        axis=1,
+    )
+
+    results_table = display_matches[[
+        "Kick-off (IST)",
+        "matchday",
+        "home_team",
+        "Score",
+        "away_team",
+        "Venue",
+        "result",
+    ]].rename(columns={
+        "matchday": "Matchday",
+        "home_team": "Home team",
+        "away_team": "Away team",
+        "result": "Result",
+    })
+
+    st.dataframe(
+        results_table,
+        hide_index=True,
+        width="stretch",
+        height=390,
+    )
+
+    st.markdown("")
+
+    section_heading(
+        "MATCH REPORT",
+        "Choose a fixture to inspect its scoreline and recorded goal events.",
+    )
+
+    match_ids = [
+        int(value) for value in matches["match_id"].tolist()
+    ]
+
+    match_labels = {}
+
+    for row in matches.itertuples(index=False):
+
+        kickoff = pd.to_datetime(
+            row.kickoff_utc,
+            utc=True,
+        ).tz_convert("Asia/Kolkata")
+
+        match_labels[int(row.match_id)] = (
+            f'MD {int(row.matchday)} · {row.home_team} '
+            f'{int(row.home_goals)}–{int(row.away_goals)} {row.away_team} '
+            f'· {kickoff.strftime("%d %b %Y")}'
+        )
+
+    selected_match_id = st.selectbox(
+        "SELECT A FIXTURE",
+        options=match_ids,
+        format_func=lambda value: match_labels[value],
+        key="match_centre_selected_fixture",
+    )
+
+    selected_match = matches.loc[
+        matches["match_id"] == selected_match_id
+    ].iloc[0]
+
+    home_team = selected_match["home_team"]
+    away_team = selected_match["away_team"]
+
+    home_goals = int(selected_match["home_goals"])
+    away_goals = int(selected_match["away_goals"])
+
+    st.html(f"""
+    <div class="hero" style="padding:22px 26px;margin-top:12px">
+        <div class="hero-tag">
+            MATCHDAY {int(selected_match["matchday"])} · FULL TIME
+        </div>
+
+        <div style="display:grid;
+                    grid-template-columns:1fr auto 1fr;
+                    align-items:center;
+                    gap:18px;
+                    margin-top:18px">
+
+            <div style="font-family:'Barlow Condensed';
+                        font-size:clamp(1.3rem,3vw,2.2rem);
+                        font-weight:800;
+                        text-align:left">
+                {home_team}
+            </div>
+
+            <div style="font-family:'Barlow Condensed';
+                        font-size:clamp(2.5rem,5vw,4rem);
+                        font-weight:900;
+                        white-space:nowrap">
+                {home_goals}
+                <span style="color:#F04B27">:</span>
+                {away_goals}
+            </div>
+
+            <div style="font-family:'Barlow Condensed';
+                        font-size:clamp(1.3rem,3vw,2.2rem);
+                        font-weight:800;
+                        text-align:right">
+                {away_team}
+            </div>
+
+        </div>
+
+        <div style="color:#D4D8CF;font-size:.82rem;margin-top:14px">
+            {selected_match["stadium"]} · {selected_match["city"]}
+        </div>
+    </div>
+    """)
+
+    goals = get_match_goal_timeline(selected_match_id)
+
+    section_heading(
+        "GOAL-BY-GOAL TIMELINE",
+        "Recorded scoring events and the score after each goal.",
+    )
+
+    if goals.empty:
+        st.caption(
+            "No goal-event records are available for this fixture. "
+            "The final score remains sourced from the match record."
+        )
+        return
+
+    timeline = goals.copy()
+
+    timeline["Scorer"] = timeline["scorer_name"].fillna(
+        "Unknown scorer"
+    )
+
+    timeline["Event"] = "Goal"
+
+    timeline.loc[
+        timeline["is_penalty"].fillna(False),
+        "Event"
+    ] = "Penalty"
+
+    timeline.loc[
+        timeline["is_own_goal"].fillna(False),
+        "Event"
+    ] = "Own goal"
+
+    extra_time_mask = timeline["is_overtime"].fillna(False)
+
+    timeline.loc[
+        extra_time_mask,
+        "Event"
+    ] = timeline.loc[
+        extra_time_mask,
+        "Event"
+    ] + " · Extra time"
+
+    timeline["Score"] = (
+        timeline["score_home_after"].astype(int).astype(str)
+        + " – "
+        + timeline["score_away_after"].astype(int).astype(str)
+    )
+
+    timeline["Minute"] = timeline["minute"].apply(
+        lambda value: (
+            "Minute not recorded"
+            if pd.isna(value)
+            else f"{int(value)}'"
+        )
+    )
+
+    timeline["Scoring team"] = timeline["scoring_team"].fillna(
+        "Team not recorded"
+    )
+
+    chart_goals = timeline.dropna(subset=["minute"]).copy()
+
+    if not chart_goals.empty:
+
+        goal_fig = go.Figure()
+
+        side_styles = {
+            "Home": "#F04B27",
+            "Away": "#3159D9",
+            "Unknown": "#777C73",
+        }
+
+        for side in ["Home", "Away", "Unknown"]:
+
+            side_goals = chart_goals[
+                chart_goals["scoring_side"] == side
+            ]
+
+            if side_goals.empty:
+                continue
+
+            goal_fig.add_trace(go.Scatter(
+                x=side_goals["minute"],
+                y=[side] * len(side_goals),
+                mode="markers+text",
+                name=side,
+                text=side_goals["Scorer"],
+                textposition="top center",
+                marker=dict(
+                    size=13,
+                    color=side_styles[side],
+                    line=dict(width=1, color="#FFFFFF"),
+                ),
+                customdata=side_goals[[
+                    "Score",
+                    "Event",
+                    "Scoring team",
+                ]],
+                hovertemplate=(
+                    "<b>%{customdata[2]}</b><br>"
+                    "Minute: %{x}'<br>"
+                    "Scorer: %{text}<br>"
+                    "Event: %{customdata[1]}<br>"
+                    "Score: %{customdata[0]}"
+                    "<extra></extra>"
+                ),
+            ))
+
+        max_minute = int(chart_goals["minute"].max())
+
+        goal_fig.update_layout(
+            showlegend=False,
+            xaxis_title="Match minute",
+            yaxis_title="Scoring team",
+            yaxis=dict(
+                categoryorder="array",
+                categoryarray=["Away", "Home", "Unknown"],
+            ),
+            xaxis=dict(
+                range=[0, max(95, max_minute + 5)],
+                dtick=15,
+            ),
+        )
+
+        st.plotly_chart(
+            style_plot(goal_fig, 300),
+            width="stretch",
+        )
+
+    else:
+        st.caption(
+            "Goal events exist, but their minutes are not recorded, "
+            "so a minute-based timeline cannot be plotted."
+        )
+
+    goal_table = timeline[[
+        "Minute",
+        "Scoring team",
+        "Scorer",
+        "Event",
+        "Score",
+    ]].rename(columns={
+        "Scorer": "Player",
+        "Score": "Score after event",
+    })
+
+    st.dataframe(
+        goal_table,
+        hide_index=True,
+        width="stretch",
+    )
+
+    st.caption(
+        "DATA NOTE · Match scores come from fact_match. Goal events come "
+        "from fact_goal; an event may be absent if the source did not record it."
+    )
+
+
+# ============================================================
+# MODEL & DATA QUALITY
+# ============================================================
+
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_dq_summary():
+    return get_dq_summary()
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_latest_dq_results():
+    return get_latest_dq_results()
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_etl_summary():
+    return get_etl_summary()
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_etl_history():
+    return get_etl_history()
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_data_inventory():
+    return get_data_inventory()
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_rejected_goal_records():
+    return get_rejected_goal_records()
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_standings_quality(league, season):
+    return get_standings_quality(league, season)
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_standings_quality_issues(league, season):
+    return get_standings_quality_issues(league, season)
+
+
+def render_model_data_quality(league, season, league_name, season_label):
+
+    st.markdown(
+        '<div class="eyebrow">TOUCHLINE//IQ / SYSTEM MONITORING</div>',
+        unsafe_allow_html=True
+    )
+    st.title("MODEL & DATA QUALITY")
+    st.caption(
+        "Pipeline reliability, database integrity, model checks "
+        "and standings reconciliation."
+    )
+
+    dq = cached_dq_summary()
+    etl = cached_etl_summary()
+    inventory = cached_data_inventory()
+
+    if dq.empty or etl.empty:
+        st.warning("Quality monitoring data is not available.")
+        return
+
+    d = dq.iloc[0]
+    e = etl.iloc[0]
+
+    checks = int(d["latest_checks"] or 0)
+    passed = int(d["passed"] or 0)
+    failed = int(d["failed"] or 0)
+    errors = int(d["error_checks"] or 0)
+    warnings = int(d["warning_checks"] or 0)
+
+    st.subheader("SYSTEM HEALTH")
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("LATEST QUALITY CHECKS", f"{checks:,}")
+    c2.metric("PASSED CHECKS", f"{passed:,}")
+    c3.metric("FAILED CHECKS", f"{failed:,}")
+    c4.metric("QUALITY RUNS", f'{int(d["total_runs"] or 0):,}')
+
+    if failed > 0:
+        st.error(
+            f"Data quality alert: {failed} checks failed in the latest run."
+        )
+    elif checks > 0:
+        st.success(
+            f"All {passed} checks passed in the latest quality run."
+        )
+    else:
+        st.info("No completed data quality checks were found.")
+
+    if d["last_checked"] is not None:
+        st.caption(f"Last quality check: {d['last_checked']}")
+
+    st.divider()
+
+    st.subheader("LATEST VALIDATION RESULTS")
+    st.caption(
+        "Rule-level results from the most recent data quality run."
+    )
+
+    dq_results = cached_latest_dq_results()
+
+    if dq_results.empty:
+        st.info("No validation results are available.")
+    else:
+        dq_display = dq_results.copy()
+        dq_display["Result"] = dq_display["passed"].map(
+            {True: "PASS", False: "FAIL"}
+        )
+        dq_display = dq_display.rename(columns={
+            "rule_name": "Validation Rule",
+            "table_name": "Database Table",
+            "severity": "Severity",
+            "failed_rows": "Failed Rows",
+            "checked_at": "Checked At"
+        })
+        dq_display = dq_display.drop(columns=["passed"])
+        st.dataframe(
+            dq_display,
+            width="stretch",
+            hide_index=True
+        )
+
+        severity_counts = (
+            dq_results.groupby("severity", dropna=False)
+            .size()
+            .reset_index(name="checks")
+        )
+
+        left, right = st.columns([1, 1.4])
+
+        with left:
+            st.markdown("**CHECKS BY SEVERITY**")
+            fig_severity = px.bar(
+                severity_counts,
+                x="severity",
+                y="checks",
+                color="severity",
+                text="checks",
+                color_discrete_map={
+                    "ERROR": "#F04B27",
+                    "WARN": "#D8A52B",
+                    "INFO": "#3159D9"
+                }
+            )
+            fig_severity.update_traces(textposition="outside")
+            fig_severity.update_layout(
+                height=300,
+                showlegend=False,
+                xaxis_title="Severity",
+                yaxis_title="Checks",
+                margin=dict(l=10, r=10, t=20, b=10)
+            )
+            st.plotly_chart(fig_severity, width="stretch")
+
+        with right:
+            st.markdown("**VALIDATION INTERPRETATION**")
+            st.write(
+                f"- Error-level rules: **{errors}**"
+            )
+            st.write(
+                f"- Warning-level rules: **{warnings}**"
+            )
+            st.write(
+                f"- Failed checks: **{failed}**"
+            )
+            st.caption(
+                "Severity describes the importance of a rule. "
+                "A rule marked ERROR can still pass when no invalid "
+                "records are found."
+            )
+
+    st.divider()
+
+    st.subheader("ETL PIPELINE MONITOR")
+    st.caption(
+        "Execution history, load volumes and pipeline status."
+    )
+
+    e1, e2, e3, e4 = st.columns(4)
+    e1.metric("TOTAL PIPELINE RUNS", f'{int(e["total_runs"] or 0):,}')
+    e2.metric("SUCCESSFUL RUNS", f'{int(e["successful_runs"] or 0):,}')
+    e3.metric("UNSUCCESSFUL RUNS", f'{int(e["unsuccessful_runs"] or 0):,}')
+    e4.metric(
+        "LATEST STATUS",
+        str(e["latest_status"] or "N/A").upper()
+    )
+
+    if str(e["latest_status"]).upper() == "SUCCESS":
+        st.success(
+            f"Latest pipeline step completed: {e['latest_step']}"
+        )
+    elif e["latest_status"] is not None:
+        st.warning(
+            f"Latest pipeline status: {e['latest_status']} "
+            f"({e['latest_step']})"
+        )
+
+    etl_history = cached_etl_history()
+
+    if not etl_history.empty:
+        history_display = etl_history.copy()
+        history_display = history_display.rename(columns={
+            "pipeline_step": "Pipeline Step",
+            "status": "Status",
+            "rows_extracted": "Rows Extracted",
+            "rows_loaded": "Rows Loaded",
+            "started_at": "Started At",
+            "finished_at": "Finished At",
+            "error_message": "Error"
+        })
+        st.dataframe(
+            history_display,
+            width="stretch",
+            hide_index=True
+        )
+
+        volume = etl_history.copy()
+        volume["rows_loaded"] = pd.to_numeric(
+            volume["rows_loaded"], errors="coerce"
+        ).fillna(0)
+
+        volume = volume.sort_values("started_at").tail(15)
+
+        fig_etl = px.bar(
+            volume,
+            x="started_at",
+            y="rows_loaded",
+            color="pipeline_step",
+            hover_data=["status", "rows_extracted"],
+            labels={
+                "started_at": "Pipeline Run",
+                "rows_loaded": "Rows Loaded",
+                "pipeline_step": "Pipeline Step"
+            }
+        )
+        fig_etl.update_layout(
+            height=350,
+            margin=dict(l=10, r=10, t=20, b=10)
+        )
+        st.plotly_chart(fig_etl, width="stretch")
+
+    st.divider()
+
+    st.subheader("STANDINGS RECONCILIATION")
+    st.caption(
+        f"{league_name} ? {season_label} ? Official standings "
+        "compared with internally computed results."
+    )
+
+    validation = cached_standings_quality(league, season)
+
+    if not validation.empty:
+        v = validation.iloc[0]
+        checked = int(v["teams_checked"] or 0)
+        matched = int(v["points_matched"] or 0)
+        mismatched = int(v["points_mismatched"] or 0)
+        full = int(v["fully_reconciled"] or 0)
+
+        v1, v2, v3, v4 = st.columns(4)
+        v1.metric("TEAMS CHECKED", f"{checked:,}")
+        v2.metric("POINTS MATCHED", f"{matched:,}")
+        v3.metric("POINTS MISMATCHED", f"{mismatched:,}")
+        v4.metric("FULL RECORD MATCHES", f"{full:,}")
+
+        if checked > 0 and full == checked:
+            st.success(
+                "All standings records match across points, goals "
+                "and W/D/L results."
+            )
+        elif checked > 0:
+            st.warning(
+                f"{checked - full} team records need reconciliation."
+            )
+        else:
+            st.info(
+                "No standings validation records exist for this selection."
+            )
+
+        issues = cached_standings_quality_issues(league, season)
+
+        if issues.empty:
+            st.caption("No standings discrepancies detected.")
+        else:
+            st.markdown("**RECONCILIATION ISSUES**")
+            st.dataframe(
+                issues,
+                width="stretch",
+                hide_index=True
+            )
+
+    st.divider()
+
+    st.subheader("DATABASE INVENTORY")
+    st.caption(
+        "Current record volumes across the core analytics tables."
+    )
+
+    if not inventory.empty:
+        inv_left, inv_right = st.columns([1.2, 1])
+
+        with inv_left:
+            fig_inventory = px.bar(
+                inventory.sort_values("records"),
+                x="records",
+                y="table_name",
+                orientation="h",
+                text="records",
+                color="records",
+                color_continuous_scale=["#B7C9BE", "#174B38", "#F04B27"]
+            )
+            fig_inventory.update_traces(
+                textposition="outside",
+                cliponaxis=False
+            )
+            fig_inventory.update_layout(
+                height=420,
+                showlegend=False,
+                coloraxis_showscale=False,
+                xaxis_title="Records",
+                yaxis_title="Database Table",
+                margin=dict(l=10, r=35, t=15, b=10)
+            )
+            st.plotly_chart(fig_inventory, width="stretch")
+
+        with inv_right:
+            st.dataframe(
+                inventory.rename(columns={
+                    "table_name": "Table",
+                    "records": "Records"
+                }),
+                width="stretch",
+                hide_index=True
+            )
+
+    st.divider()
+
+    st.subheader("REJECTED SOURCE RECORDS")
+    rejected = cached_rejected_goal_records()
+
+    if rejected.empty:
+        st.success("No rejected goal records found.")
+    else:
+        st.warning(
+            f"{len(rejected)} goal record(s) were rejected during ingestion."
+        )
+        st.dataframe(
+            rejected.rename(columns={
+                "goal_id": "Goal ID",
+                "match_id": "Match ID",
+                "source_file": "Source File",
+                "reason": "Rejection Reason",
+                "raw_goal": "Raw Source Record"
+            }),
+            width="stretch",
+            hide_index=True
+        )
+
+    st.divider()
+
+    st.subheader("MODEL MONITORING NOTES")
+    st.markdown("""
+    - **Elo integrity:** The quality rules verify that each completed
+      match has two team-rating records and that rating updates are
+      zero-sum.
+    - **Simulation integrity:** Validation rules check probability
+      totals, simulation coverage and simulation counts.
+    - **Standings reconciliation:** Official standings are compared
+      against internally computed points, goals and match outcomes.
+    - **Model accuracy:** Predictive accuracy is not reported because
+      a ground-truth prediction evaluation dataset is not currently
+      available in the database.
+    """)
+
+    st.caption(
+        "TOUCHLINE//IQ ? Monitoring reflects the latest stored ETL "
+        "and validation records. Data refreshes when the cache expires."
+    )
+
 def main():
     try:
         with engine.connect() as connection:
@@ -857,6 +2494,35 @@ def main():
 
     if page == "Team Intelligence":
         render_team_intelligence(
+            league, season, league_name, season_label
+        )
+        st.stop()
+
+    if page == "Match Centre":
+        render_match_centre(
+            league, season, league_name, season_label
+        )
+        st.stop()
+    if page == "Elo Rankings":
+        render_elo_rankings(
+            league, season, league_name, season_label
+        )
+        st.stop()
+
+    if page == "Season Simulator":
+        render_season_simulator(
+            league, season, league_name, season_label
+        )
+        st.stop()
+
+    if page == "Goal Intelligence":
+        render_goal_intelligence(
+            league, season, league_name, season_label
+        )
+        st.stop()
+
+    if page == "Model & Data Quality":
+        render_model_data_quality(
             league, season, league_name, season_label
         )
         st.stop()
@@ -1195,6 +2861,8 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
 
 
 
