@@ -6,6 +6,12 @@ import pandas as pd
 from sqlalchemy import text
 
 from src.db import engine
+from src.quality.goal_placeholders import (
+    empty_goal_placeholder_sql,
+    has_meaningful_goal_metadata,
+    is_empty_zero_zero_placeholder,
+)
+from src.transform.common import safe_int
 
 ROOT = Path(__file__).resolve().parents[2]
 RAW_MATCHES = ROOT / "data" / "raw" / "matches"
@@ -174,6 +180,85 @@ check(
 raw_goal_count = sum(len(m.get("goals") or []) for m in raw_matches)
 print(f"Raw goal objects: {raw_goal_count}")
 
+raw_empty_zero_zero_ids = set()
+raw_zero_zero_metadata_ids = set()
+raw_empty_missing_score_ids = set()
+raw_goal_by_id = {}
+
+for match in raw_matches:
+    for goal in match.get("goals") or []:
+        goal_id = safe_int(goal.get("goalID"))
+        score_home = safe_int(goal.get("scoreTeam1"))
+        score_away = safe_int(goal.get("scoreTeam2"))
+        minute = goal.get("matchMinute")
+        if minute is None:
+            minute = goal.get("minute")
+        minute = safe_int(minute)
+        if minute is not None and not 0 <= minute <= 130:
+            minute = None
+
+        scorer_id = safe_int(goal.get("goalGetterID"))
+        if scorer_id == 0:
+            scorer_id = None
+
+        scorer_name = goal.get("goalGetterName")
+        scoring_team_id = safe_int(goal.get("scoringTeamId"))
+        is_penalty = bool(goal.get("isPenalty", False))
+        is_own_goal = bool(goal.get("isOwnGoal", False))
+        is_overtime = bool(goal.get("isOvertime", False))
+        comment = goal.get("comment")
+        has_metadata = has_meaningful_goal_metadata(
+            minute,
+            scorer_id,
+            scorer_name,
+            scoring_team_id,
+            is_penalty,
+            is_own_goal,
+            is_overtime,
+            comment,
+        )
+
+        is_empty_zero_zero = is_empty_zero_zero_placeholder(
+            score_home,
+            score_away,
+            minute,
+            scorer_id,
+            scorer_name,
+            scoring_team_id,
+            is_penalty,
+            is_own_goal,
+            is_overtime,
+            comment,
+        )
+        is_empty_missing_score = (
+            score_home is None and score_away is None and not has_metadata
+        )
+
+        if goal_id is not None:
+            raw_goal_by_id[goal_id] = {
+                "score_home": score_home,
+                "score_away": score_away,
+                "empty_zero_zero": is_empty_zero_zero,
+                "empty_missing_score": is_empty_missing_score,
+            }
+            if is_empty_zero_zero:
+                raw_empty_zero_zero_ids.add(goal_id)
+            elif score_home == 0 and score_away == 0 and has_metadata:
+                raw_zero_zero_metadata_ids.add(goal_id)
+            elif is_empty_missing_score:
+                raw_empty_missing_score_ids.add(goal_id)
+
+check(
+    "Strict empty 0-0 raw placeholder count",
+    len(raw_empty_zero_zero_ids) == 53,
+    str(len(raw_empty_zero_zero_ids))
+)
+check(
+    "Separate empty null-score raw record count",
+    len(raw_empty_missing_score_ids) == 1,
+    str(len(raw_empty_missing_score_ids))
+)
+
 # --------------------------------------------------
 # 3. RAW STANDINGS QUALITY
 # --------------------------------------------------
@@ -268,9 +353,9 @@ expected_rows = {
     "teams": 55,
     "venues": 274,
     "matches": 9792,
-    "goals": 27982,
+    "goals": 27929,
     "standings": 576,
-    "rejected_goals": 1,
+    "rejected_goals": 54,
 }
 
 for name, expected in expected_rows.items():
@@ -280,6 +365,63 @@ for name, expected in expected_rows.items():
             len(dfs[name]) == expected,
             f"actual={len(dfs[name])}, expected={expected}"
         )
+
+if "goals" in dfs and "rejected_goals" in dfs:
+    valid_goal_ids = {
+        safe_int(goal_id)
+        for goal_id in dfs["goals"]["goal_id"].dropna()
+    }
+    rejected_reasons = {
+        safe_int(row.goal_id): str(row.reason)
+        for row in dfs["rejected_goals"].itertuples()
+    }
+    rejected_zero_zero_ids = {
+        goal_id for goal_id, reason in rejected_reasons.items()
+        if reason.startswith(
+            "Incomplete API placeholder: empty 0-0 score"
+        )
+    }
+    rejected_missing_score_ids = {
+        goal_id for goal_id, reason in rejected_reasons.items()
+        if reason.startswith(
+            "Incomplete API placeholder: no score, minute, scorer or scoring team"
+        )
+    }
+
+    check(
+        "Raw empty 0-0 placeholders are rejected and not valid events",
+        raw_empty_zero_zero_ids == rejected_zero_zero_ids
+        and raw_empty_zero_zero_ids.isdisjoint(valid_goal_ids),
+        f"{len(raw_empty_zero_zero_ids)} raw placeholders"
+    )
+    check(
+        "Metadata-bearing 0-0 events remain valid",
+        raw_zero_zero_metadata_ids.issubset(valid_goal_ids)
+        and raw_zero_zero_metadata_ids.isdisjoint(rejected_reasons),
+        f"{len(raw_zero_zero_metadata_ids)} raw events"
+    )
+    check(
+        "Null-score records are separately rejected",
+        raw_empty_missing_score_ids == rejected_missing_score_ids
+        and raw_empty_missing_score_ids.isdisjoint(rejected_zero_zero_ids),
+        f"{len(raw_empty_missing_score_ids)} raw records"
+    )
+
+    goal_4140 = raw_goal_by_id.get(4140)
+    reason_4140 = rejected_reasons.get(4140, "")
+    check(
+        "Goal 4140 is not classified as an empty 0-0 placeholder",
+        goal_4140 is not None
+        and goal_4140["score_home"] is None
+        and goal_4140["score_away"] is None
+        and goal_4140["empty_missing_score"]
+        and not goal_4140["empty_zero_zero"]
+        and reason_4140.startswith(
+            "Incomplete API placeholder: no score, minute, scorer or scoring team"
+        )
+        and 4140 not in rejected_zero_zero_ids,
+        reason_4140 or "missing from rejected_goals.csv"
+    )
 
 # --------------------------------------------------
 # 5. PROCESSED KEYS AND RELATIONSHIPS
@@ -397,8 +539,8 @@ with engine.connect() as conn:
         "dim_team": 55,
         "dim_venue": 274,
         "fact_match": 9792,
-        "fact_goal": 27982,
-        "rejected_goal": 1,
+        "fact_goal": 27929,
+        "rejected_goal": 54,
         "table_validation": 576,
         "elo_rating": 19584,
         "sim_results": 1728,
@@ -416,6 +558,69 @@ with engine.connect() as conn:
             )
         except Exception as exc:
             check(f"Database count: {table}", False, str(exc))
+
+    db_empty_placeholder_count = conn.execute(text(f"""
+        SELECT COUNT(*)
+        FROM fact_goal AS g
+        WHERE {empty_goal_placeholder_sql('g')}
+    """)).scalar_one()
+    check(
+        "No strict empty 0-0 placeholders remain in fact_goal",
+        db_empty_placeholder_count == 0,
+        str(db_empty_placeholder_count)
+    )
+
+    db_zero_zero_metadata_rows = conn.execute(text("""
+        SELECT goal_id, minute, scorer_id, scorer_name, scoring_team_id,
+               is_penalty, is_own_goal, is_overtime, comment
+        FROM fact_goal
+        WHERE score_home_after = 0 AND score_away_after = 0
+    """)).mappings().all()
+    db_zero_zero_metadata_ids = {
+        row["goal_id"]
+        for row in db_zero_zero_metadata_rows
+        if has_meaningful_goal_metadata(
+            row["minute"],
+            row["scorer_id"],
+            row["scorer_name"],
+            row["scoring_team_id"],
+            row["is_penalty"],
+            row["is_own_goal"],
+            row["is_overtime"],
+            row["comment"],
+        )
+    }
+    check(
+        "Metadata-bearing 0-0 events remain in fact_goal",
+        raw_zero_zero_metadata_ids.issubset(db_zero_zero_metadata_ids),
+        f"{len(raw_zero_zero_metadata_ids - db_zero_zero_metadata_ids)} missing"
+    )
+
+    db_rejected_zero_zero_ids = set(conn.execute(text("""
+        SELECT goal_id
+        FROM rejected_goal
+        WHERE reason LIKE
+            'Incomplete API placeholder: empty 0-0 score%'
+    """)).scalars().all())
+    check(
+        "Strict 0-0 placeholders have rejected-goal audit records",
+        raw_empty_zero_zero_ids == db_rejected_zero_zero_ids,
+        f"{len(db_rejected_zero_zero_ids)} audited"
+    )
+
+    reason_4140 = conn.execute(text("""
+        SELECT reason
+        FROM rejected_goal
+        WHERE goal_id = 4140
+    """)).scalar_one_or_none()
+    check(
+        "Goal 4140 remains a separate missing-score audit record",
+        reason_4140 is not None
+        and reason_4140.startswith(
+            "Incomplete API placeholder: no score, minute, scorer or scoring team"
+        ),
+        reason_4140 or "missing from rejected_goal"
+    )
 
     mismatch_count = conn.execute(text("""
         SELECT COUNT(*)

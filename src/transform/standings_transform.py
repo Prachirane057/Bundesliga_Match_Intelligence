@@ -24,127 +24,205 @@ def get_league_and_season(filename):
     return match.group(1).lower(), int(match.group(2))
 
 
-def reconstruct_bl2_2010(matches_df):
+def validate_official_standings(df):
+    required = [
+        "league_shortcut",
+        "season_start_year",
+        "team_id",
+        "official_points",
+        "official_goals_for",
+        "official_goals_against",
+        "official_goal_difference",
+        "official_matches",
+        "official_won",
+        "official_draw",
+        "official_lost",
+    ]
+    missing = set(required) - set(df.columns)
+    if missing:
+        raise ValueError(
+            f"Missing official standings source fields: {sorted(missing)}"
+        )
+    if df[required].isna().any().any():
+        raise ValueError(
+            "Official standings contain NULL source values."
+        )
 
+
+def calculate_match_standings(matches_df):
+    required = {
+        "match_id",
+        "league_shortcut",
+        "season_start_year",
+        "home_team_id",
+        "away_team_id",
+        "home_goals_ft",
+        "away_goals_ft",
+        "is_finished",
+    }
+    missing = required - set(matches_df.columns)
+    if missing:
+        raise ValueError(
+            f"Match data is missing standings fields: {sorted(missing)}"
+        )
+
+    finished = matches_df[matches_df["is_finished"].eq(True)].copy()
+    if finished.empty:
+        raise ValueError("No finished matches available for standings.")
+
+    if finished["match_id"].duplicated().any():
+        raise ValueError("Duplicate finished match IDs in standings input.")
+
+    required_values = [
+        "league_shortcut",
+        "season_start_year",
+        "home_team_id",
+        "away_team_id",
+        "home_goals_ft",
+        "away_goals_ft",
+    ]
+    if finished[required_values].isna().any().any():
+        raise ValueError(
+            "Finished matches contain NULL standings inputs; "
+            "refusing to derive computed standings."
+        )
+
+    stats = {}
+
+    def team_stats(key):
+        return stats.setdefault(
+            key,
+            {
+                "computed_matches": 0,
+                "computed_won": 0,
+                "computed_draw": 0,
+                "computed_lost": 0,
+                "computed_goals_for": 0,
+                "computed_goals_against": 0,
+                "computed_points": 0,
+            },
+        )
+
+    for match in finished.itertuples(index=False):
+        league = str(match.league_shortcut)
+        season = int(match.season_start_year)
+        home_id = int(match.home_team_id)
+        away_id = int(match.away_team_id)
+        home_goals = int(match.home_goals_ft)
+        away_goals = int(match.away_goals_ft)
+
+        if home_id == away_id:
+            raise ValueError(
+                f"Match {match.match_id} has identical home and away teams."
+            )
+        if home_goals < 0 or away_goals < 0:
+            raise ValueError(
+                f"Match {match.match_id} has a negative full-time score."
+            )
+
+        home = team_stats((league, season, home_id))
+        away = team_stats((league, season, away_id))
+        home["computed_matches"] += 1
+        away["computed_matches"] += 1
+        home["computed_goals_for"] += home_goals
+        home["computed_goals_against"] += away_goals
+        away["computed_goals_for"] += away_goals
+        away["computed_goals_against"] += home_goals
+
+        if home_goals > away_goals:
+            home["computed_won"] += 1
+            away["computed_lost"] += 1
+            home["computed_points"] += 3
+        elif home_goals < away_goals:
+            away["computed_won"] += 1
+            home["computed_lost"] += 1
+            away["computed_points"] += 3
+        else:
+            home["computed_draw"] += 1
+            away["computed_draw"] += 1
+            home["computed_points"] += 1
+            away["computed_points"] += 1
+
+    records = [
+        {
+            "league_shortcut": key[0],
+            "season_start_year": key[1],
+            "team_id": key[2],
+            **values,
+        }
+        for key, values in stats.items()
+    ]
+    return pd.DataFrame(records)
+
+
+def reconstruct_bl2_2010(matches_df, computed_standings=None):
     matches = matches_df[
-        (matches_df["league_shortcut"] == "bl2") &
-        (matches_df["season_start_year"] == 2010) &
-        (matches_df["is_finished"] == True)
-    ].copy()
-
+        (matches_df["league_shortcut"] == "bl2")
+        & (matches_df["season_start_year"] == 2010)
+        & (matches_df["is_finished"] == True)
+    ]
     if len(matches) != 306:
         raise ValueError(
             f"BL2 2010 requires 306 finished matches; found {len(matches)}"
         )
 
-    required = [
-        "home_team_id",
-        "away_team_id",
-        "home_goals_ft",
-        "away_goals_ft"
+    if computed_standings is None:
+        computed_standings = calculate_match_standings(matches)
+
+    standings = computed_standings[
+        (computed_standings["league_shortcut"] == "bl2")
+        & (computed_standings["season_start_year"] == 2010)
+    ].copy()
+    if len(standings) != 18:
+        raise ValueError(
+            f"Expected 18 BL2 2010 teams; found {len(standings)}"
+        )
+    if standings["computed_matches"].ne(34).any():
+        raise ValueError("Each BL2 2010 team must have 34 matches.")
+    if (
+        standings["computed_won"]
+        + standings["computed_draw"]
+        + standings["computed_lost"]
+    ).ne(standings["computed_matches"]).any():
+        raise ValueError("Invalid BL2 2010 computed W/D/L totals.")
+    if standings["computed_matches"].sum() != 612:
+        raise ValueError("Invalid BL2 2010 aggregate match count.")
+
+    total_wins = int(standings["computed_won"].sum())
+    total_draws = int(standings["computed_draw"].sum())
+    if total_draws % 2 or total_wins + total_draws // 2 != 306:
+        raise ValueError("Invalid aggregate BL2 2010 results.")
+
+    standings["official_points"] = standings["computed_points"]
+    standings["official_goals_for"] = standings["computed_goals_for"]
+    standings["official_goals_against"] = standings[
+        "computed_goals_against"
     ]
+    standings["official_goal_difference"] = (
+        standings["official_goals_for"]
+        - standings["official_goals_against"]
+    )
+    standings["official_matches"] = standings["computed_matches"]
+    standings["official_won"] = standings["computed_won"]
+    standings["official_draw"] = standings["computed_draw"]
+    standings["official_lost"] = standings["computed_lost"]
 
-    if matches[required].isna().any().any():
-        raise ValueError("Missing team IDs or full-time scores in BL2 2010.")
-
-    teams = set(matches["home_team_id"].astype(int))
-    teams.update(matches["away_team_id"].astype(int))
-
-    if len(teams) != 18:
-        raise ValueError(
-            f"Expected 18 BL2 2010 teams; found {len(teams)}"
-        )
-
-    stats = {
-        team_id: {
-            "played": 0,
-            "won": 0,
-            "draw": 0,
-            "lost": 0,
-            "goals_for": 0,
-            "goals_against": 0,
-            "points": 0
-        }
-        for team_id in teams
-    }
-
-    for match in matches.itertuples(index=False):
-
-        home = int(match.home_team_id)
-        away = int(match.away_team_id)
-
-        home_goals = int(match.home_goals_ft)
-        away_goals = int(match.away_goals_ft)
-
-        h = stats[home]
-        a = stats[away]
-
-        h["played"] += 1
-        a["played"] += 1
-
-        h["goals_for"] += home_goals
-        h["goals_against"] += away_goals
-
-        a["goals_for"] += away_goals
-        a["goals_against"] += home_goals
-
-        if home_goals > away_goals:
-            h["won"] += 1
-            a["lost"] += 1
-            h["points"] += 3
-
-        elif home_goals < away_goals:
-            a["won"] += 1
-            h["lost"] += 1
-            a["points"] += 3
-
-        else:
-            h["draw"] += 1
-            a["draw"] += 1
-            h["points"] += 1
-            a["points"] += 1
-
-    reconstructed = {}
-
-    for team_id, s in stats.items():
-
-        if s["played"] != 34:
-            raise ValueError(
-                f"Team {team_id}: expected 34 matches, "
-                f"found {s['played']}"
+    return {
+        int(row.team_id): {
+            column: int(getattr(row, column))
+            for column in (
+                "official_points",
+                "official_goals_for",
+                "official_goals_against",
+                "official_goal_difference",
+                "official_matches",
+                "official_won",
+                "official_draw",
+                "official_lost",
             )
-
-        if s["won"] + s["draw"] + s["lost"] != s["played"]:
-            raise ValueError(f"Invalid W/D/L totals for team {team_id}")
-
-        reconstructed[team_id] = {
-            "official_points": s["points"],
-            "official_goals_for": s["goals_for"],
-            "official_goals_against": s["goals_against"],
-            "official_goal_difference":
-                s["goals_for"] - s["goals_against"],
-            "official_matches": s["played"],
-            "official_won": s["won"],
-            "official_draw": s["draw"],
-            "official_lost": s["lost"]
         }
-
-    if sum(s["played"] for s in stats.values()) != 612:
-        raise ValueError("Invalid aggregate match count.")
-
-    total_wins = sum(s["won"] for s in stats.values())
-    total_draws = sum(s["draw"] for s in stats.values())
-
-    if total_draws % 2 != 0:
-        raise ValueError("Aggregate draw count must be even.")
-
-    if total_wins + total_draws // 2 != 306:
-        raise ValueError(
-            "Invalid aggregate results: "
-            f"{total_wins} wins and {total_draws // 2} draws."
-        )
-
-    return reconstructed
+        for row in standings.itertuples(index=False)
+    }
 
 
 def transform_standings(matches_df):
@@ -195,13 +273,15 @@ def transform_standings(matches_df):
                 "official_lost": safe_int(team.get("lost")),
                 "standings_source": "openligadb_api",
                 "source_note":
-                    "Original standings returned by OpenLigaDB API"
+                    "Official standings retrieved from OpenLigaDB API."
             })
 
     df = pd.DataFrame(records)
 
     if df.empty:
         raise ValueError("No standings records were extracted.")
+
+    validate_official_standings(df)
 
     if df["team_id"].isna().any():
         raise ValueError("Missing team IDs in standings.")
@@ -218,8 +298,37 @@ def transform_standings(matches_df):
     if len(df) != 576:
         raise ValueError(f"Expected 576 standings records; found {len(df)}")
 
+    official_columns = [
+        "official_points",
+        "official_goals_for",
+        "official_goals_against",
+        "official_goal_difference",
+        "official_matches",
+        "official_won",
+        "official_draw",
+        "official_lost",
+    ]
+    computed = calculate_match_standings(matches_df)
+    df = df.merge(
+        computed,
+        on=key_columns,
+        how="left",
+        validate="one_to_one",
+        indicator=True,
+    )
+    missing_computed = df["_merge"] != "both"
+    if missing_computed.any():
+        missing_keys = df.loc[missing_computed, key_columns].to_dict(
+            orient="records"
+        )
+        raise ValueError(
+            "No finished-match totals for official standings keys: "
+            f"{missing_keys[:10]}"
+        )
+    df = df.drop(columns="_merge")
+
     # Reconstruct only the affected BL2 2010 season.
-    reconstructed = reconstruct_bl2_2010(matches_df)
+    reconstructed = reconstruct_bl2_2010(matches_df, computed)
 
     affected = (
         (df["league_shortcut"] == "bl2") &
@@ -247,8 +356,9 @@ def transform_standings(matches_df):
         )
 
         df.at[index, "source_note"] = (
-            "OpenLigaDB returned all-zero standings. "
-            "Reconstructed from 306 completed match records."
+            "OpenLigaDB returned all-zero standings for BL2 2010. "
+            "Official comparison values reconstructed from "
+            "306 completed match records."
         )
 
     if df.loc[affected, "standings_source"].nunique() != 1:
@@ -261,6 +371,29 @@ def transform_standings(matches_df):
         "openligadb_api"
     ).any():
         raise ValueError("Unexpected changes to other API records.")
+
+    df["points_diff"] = (
+        df["official_points"] - df["computed_points"]
+    )
+    df = df.drop(columns="computed_matches")
+
+    required_output = [
+        *key_columns,
+        *official_columns,
+        "computed_points",
+        "points_diff",
+        "computed_goals_for",
+        "computed_goals_against",
+        "computed_won",
+        "computed_draw",
+        "computed_lost",
+        "standings_source",
+        "source_note",
+    ]
+    if df[required_output].isna().any().any():
+        raise ValueError(
+            "Transformed standings contain NULL database fields."
+        )
 
     print("BL2 2010 standings reconstructed: 18 teams")
     print("Other API standings preserved: 558 teams")

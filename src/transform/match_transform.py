@@ -14,7 +14,7 @@ from src.transform.common import (
 MAX_REASONABLE_ATTENDANCE = 100000
 
 
-def transform_matches():
+def transform_matches(write_attendance_report=True):
 
     records = []
     attendance_anomalies = []
@@ -163,16 +163,6 @@ def transform_matches():
             f"Example match IDs: {ids}"
         )
 
-    # Save attendance anomaly report.
-    report_path = (
-        Path(__file__).resolve().parents[2]
-        / "data"
-        / "processed"
-        / "attendance_anomalies.csv"
-    )
-
-    report_path.parent.mkdir(parents=True, exist_ok=True)
-
     anomaly_columns = [
         "match_id",
         "source_file",
@@ -191,10 +181,18 @@ def transform_matches():
         columns=anomaly_columns
     )
 
-    anomalies_df.to_csv(report_path, index=False)
-
     print("\n========== ATTENDANCE DQ SUMMARY ==========")
     print("Anomalies detected:", len(anomalies_df))
-    print("Anomaly report:", report_path)
+
+    if write_attendance_report:
+        report_path = (
+            Path(__file__).resolve().parents[2]
+            / "data"
+            / "processed"
+            / "attendance_anomalies.csv"
+        )
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        anomalies_df.to_csv(report_path, index=False)
+        print("Anomaly report:", report_path)
 
     return df

@@ -87,6 +87,8 @@ CREATE TABLE IF NOT EXISTS fact_goal (
     minute SMALLINT,
     scorer_id INT,
     scorer_name VARCHAR(100),
+    scoring_team_id INTEGER,
+    comment TEXT,
 
     score_home_after SMALLINT NOT NULL,
     score_away_after SMALLINT NOT NULL,
@@ -110,6 +112,20 @@ CREATE TABLE IF NOT EXISTS table_validation (
     official_points INT NOT NULL,
     computed_points INT NOT NULL,
     points_diff INT NOT NULL,
+    official_goals_for INTEGER,
+    official_goals_against INTEGER,
+    official_goal_difference INTEGER,
+    official_matches INTEGER,
+    official_won INTEGER,
+    official_draw INTEGER,
+    official_lost INTEGER,
+    computed_goals_for INTEGER,
+    computed_goals_against INTEGER,
+    computed_won INTEGER,
+    computed_draw INTEGER,
+    computed_lost INTEGER,
+    standings_source VARCHAR(40),
+    source_note TEXT,
 
     PRIMARY KEY (
         league_shortcut,
@@ -190,4 +206,13 @@ CREATE TABLE IF NOT EXISTS dq_results (
     failed_rows INT NOT NULL DEFAULT 0,
 
     checked_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- 11. REJECTED GOAL AUDIT
+CREATE TABLE IF NOT EXISTS rejected_goal (
+    goal_id INTEGER PRIMARY KEY,
+    match_id INTEGER REFERENCES fact_match(match_id),
+    source_file VARCHAR(150) NOT NULL,
+    reason TEXT NOT NULL,
+    raw_goal TEXT
 );

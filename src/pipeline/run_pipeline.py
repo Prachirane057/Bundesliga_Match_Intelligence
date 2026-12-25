@@ -40,7 +40,7 @@ def execute_command(command):
     return result.stdout
 
 
-@task(name="Extract OpenLigaDB data", retries=0)
+@task(name="Extract OpenLigaDB data", retries=3)
 def extract_task():
     logger = get_run_logger()
     logger.info("Starting OpenLigaDB extraction.")
@@ -59,7 +59,7 @@ def extract_task():
     return "SUCCESS"
 
 
-@task(name="Transform raw data", retries=0)
+@task(name="Transform raw data", retries=3)
 def transform_task():
     logger = get_run_logger()
     logger.info("Starting transformation.")
@@ -74,7 +74,7 @@ def transform_task():
     return "SUCCESS"
 
 
-@task(name="Load PostgreSQL data", retries=0)
+@task(name="Load PostgreSQL data", retries=3)
 def load_task(mode: str):
     logger = get_run_logger()
     logger.info("Starting PostgreSQL %s loading.", mode)
@@ -91,7 +91,7 @@ def load_task(mode: str):
     return "SUCCESS"
 
 
-@task(name="Run data quality checks", retries=0)
+@task(name="Run data quality checks", retries=3)
 def data_quality_task():
     logger = get_run_logger()
     logger.info("Starting database quality checks.")

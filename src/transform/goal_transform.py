@@ -1,5 +1,9 @@
 ﻿import pandas as pd
 
+from src.quality.goal_placeholders import (
+    has_meaningful_goal_metadata,
+    is_empty_zero_zero_placeholder,
+)
 from src.transform.common import (
     get_match_files,
     load_json_file,
@@ -24,6 +28,8 @@ def transform_goals():
 
                 home_score = goal.get("scoreTeam1")
                 away_score = goal.get("scoreTeam2")
+                score_home_after = safe_int(home_score)
+                score_away_after = safe_int(away_score)
 
                 minute = goal.get("matchMinute")
 
@@ -48,32 +54,64 @@ def transform_goals():
                 scorer_id = safe_int(raw_scorer_id)
 
                 scorer_name = goal.get("goalGetterName")
-                scoring_team_id = goal.get("scoringTeamId")
+                scoring_team_id = safe_int(goal.get("scoringTeamId"))
+                is_penalty = bool(goal.get("isPenalty", False))
+                is_own_goal = bool(goal.get("isOwnGoal", False))
+                is_overtime = bool(goal.get("isOvertime", False))
+                comment = goal.get("comment")
 
                 # Normalize unknown scorer IDs to NULL.
                 if scorer_id == 0:
                     scorer_id = None
 
-                # Reject only confirmed incomplete placeholders.
-                is_placeholder = (
+                is_empty_zero_zero = is_empty_zero_zero_placeholder(
+                    score_home_after,
+                    score_away_after,
+                    minute,
+                    scorer_id,
+                    scorer_name,
+                    scoring_team_id,
+                    is_penalty,
+                    is_own_goal,
+                    is_overtime,
+                    comment,
+                )
+                has_metadata = has_meaningful_goal_metadata(
+                    minute,
+                    scorer_id,
+                    scorer_name,
+                    scoring_team_id,
+                    is_penalty,
+                    is_own_goal,
+                    is_overtime,
+                    comment,
+                )
+                is_empty_missing_score_record = (
                     home_score is None
                     and away_score is None
-                    and minute is None
-                    and scorer_id is None
-                    and not scorer_name
-                    and scoring_team_id is None
+                    and not has_metadata
                 )
 
-                if is_placeholder:
+                if (
+                    is_empty_zero_zero
+                    or is_empty_missing_score_record
+                ):
+                    if is_empty_zero_zero:
+                        reason = (
+                            "Incomplete API placeholder: empty 0-0 score "
+                            "and no event metadata"
+                        )
+                    else:
+                        reason = (
+                            "Incomplete API placeholder: no score, "
+                            "minute, scorer or scoring team"
+                        )
 
                     rejected.append({
                         "source_file": file_path.name,
                         "match_id": match_id,
                         "goal_id": safe_int(goal.get("goalID")),
-                        "reason": (
-                            "Incomplete API placeholder: no score, "
-                            "minute, scorer or scoring team"
-                        ),
+                        "reason": reason,
                         "raw_goal": str(goal)
                     })
 
@@ -95,13 +133,13 @@ def transform_goals():
                     "minute": minute,
                     "scorer_id": scorer_id,
                     "scorer_name": scorer_name,
-                    "score_home_after": safe_int(home_score),
-                    "score_away_after": safe_int(away_score),
-                    "scoring_team_id": safe_int(scoring_team_id),
-                    "is_penalty": bool(goal.get("isPenalty", False)),
-                    "is_own_goal": bool(goal.get("isOwnGoal", False)),
-                    "is_overtime": bool(goal.get("isOvertime", False)),
-                    "comment": goal.get("comment")
+                    "score_home_after": score_home_after,
+                    "score_away_after": score_away_after,
+                    "scoring_team_id": scoring_team_id,
+                    "is_penalty": is_penalty,
+                    "is_own_goal": is_own_goal,
+                    "is_overtime": is_overtime,
+                    "comment": comment
                 })
 
     columns = [

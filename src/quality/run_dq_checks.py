@@ -1,6 +1,7 @@
 ﻿from sqlalchemy import text
 
 from src.db import engine
+from src.quality.goal_placeholders import empty_goal_placeholder_sql
 
 
 DQ_CHECKS = [
@@ -92,6 +93,16 @@ DQ_CHECKS = [
         """
     },
     {
+        "name": "empty_goal_placeholders",
+        "table": "fact_goal",
+        "severity": "ERROR",
+        "sql": f"""
+            SELECT COUNT(*)
+            FROM fact_goal
+            WHERE {empty_goal_placeholder_sql()}
+        """
+    },
+    {
         "name": "invalid_goal_minutes",
         "table": "fact_goal",
         "severity": "WARN",
@@ -109,13 +120,26 @@ DQ_CHECKS = [
         "sql": """
             SELECT COUNT(*)
             FROM table_validation
-            WHERE official_points <> computed_points
-               OR official_goals_for <> computed_goals_for
-               OR official_goals_against <> computed_goals_against
-               OR official_won <> computed_won
-               OR official_draw <> computed_draw
-               OR official_lost <> computed_lost
-               OR official_goal_difference <>
+            WHERE official_points IS NULL
+               OR computed_points IS NULL
+               OR official_goals_for IS NULL
+               OR computed_goals_for IS NULL
+               OR official_goals_against IS NULL
+               OR computed_goals_against IS NULL
+               OR official_won IS NULL
+               OR computed_won IS NULL
+               OR official_draw IS NULL
+               OR computed_draw IS NULL
+               OR official_lost IS NULL
+               OR computed_lost IS NULL
+               OR official_goal_difference IS NULL
+               OR official_points IS DISTINCT FROM computed_points
+               OR official_goals_for IS DISTINCT FROM computed_goals_for
+               OR official_goals_against IS DISTINCT FROM computed_goals_against
+               OR official_won IS DISTINCT FROM computed_won
+               OR official_draw IS DISTINCT FROM computed_draw
+               OR official_lost IS DISTINCT FROM computed_lost
+               OR official_goal_difference IS DISTINCT FROM
                     official_goals_for - official_goals_against
         """
     },
@@ -132,6 +156,9 @@ DQ_CHECKS = [
                 FROM fact_match m
                 LEFT JOIN elo_rating e
                     ON e.match_id = m.match_id
+                WHERE m.is_finished = TRUE
+                  AND m.home_goals_ft IS NOT NULL
+                  AND m.away_goals_ft IS NOT NULL
                 GROUP BY m.match_id
                 HAVING COUNT(e.team_id) <> 2
             ) x
