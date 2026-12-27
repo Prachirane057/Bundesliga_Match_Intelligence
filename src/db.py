@@ -10,9 +10,17 @@ DATABASE_URL = os.getenv("DATABASE_URL")
 if not DATABASE_URL:
     try:
         import streamlit as st
+        from streamlit.runtime.secrets import (
+            StreamlitSecretNotFoundError,
+        )
 
         DATABASE_URL = st.secrets["DATABASE_URL"]
-    except (ImportError, KeyError, FileNotFoundError):
+    except (
+        ImportError,
+        KeyError,
+        FileNotFoundError,
+        StreamlitSecretNotFoundError,
+    ):
         DATABASE_URL = None
 
 if not DATABASE_URL:
