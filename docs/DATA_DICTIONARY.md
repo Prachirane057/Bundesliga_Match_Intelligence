@@ -38,7 +38,7 @@
 | | `computed_goals_for`, `computed_goals_against`, `computed_won`, `computed_draw`, `computed_lost` | int | Reconstructed totals from `fact_match` |
 | | `standings_source`, `source_note` | varchar, text | Provenance (`openligadb_api` / `reconstructed_from_matches`) |
 | `elo_rating` | `team_id`, `match_id` | composite PK | Team's pre/post rating for a match |
-| | `rating_before`, `rating_after`, `k_factor` | numeric | Elo update (K=35, home bonus=80) |
+| | `rating_before`, `rating_after`, `k_factor` | numeric | Elo update (K=14, home bonus=60) |
 | `sim_results` | `league_shortcut`, `season_start_year`, `as_of_matchday`, `team_id` | composite PK | Monte Carlo snapshot |
 | | `expected_points`, `p_title`, `p_top4`, `p_relegation` | numeric | Projected points and probabilities |
 | | `n_sims`, `run_at` | int, timestamptz | Simulations (10,000) and timestamp |
@@ -56,9 +56,9 @@
 | | `pipeline_step`, `started_at`, `finished_at`, `status` | varchar, timestamptz, varchar | Step name, timing, `RUNNING`/`SUCCESS`/`FAILED` |
 | | `rows_extracted`, `rows_loaded`, `watermark`, `error_message` | int, int, text, text | Throughput and diagnostics |
 | `dq_results` | `check_id`, `run_id` | bigint PK, bigint FK | Check identifier and parent run |
-| | `rule_name`, `table_name`, `severity`, `passed`, `failed_rows`, `checked_at` | varchar, varchar, varchar, boolean, int, timestamptz | One of the 13 configured DQ rules and its outcome |
+| | `rule_name`, `table_name`, `severity`, `passed`, `failed_rows`, `checked_at` | varchar, varchar, varchar, boolean, int, timestamptz | One of the configured DQ rules and its outcome |
 
 ## Data-quality caveats
 - `attendance = 0 OR NULL` is not a reliable empty-stadium flag outside 2020/21; 2020/21 BL1 has `295/306` such matches, while some other seasons also contain many NULLs. Dashboard charts annotate this caveat.
-- 53 strict empty `0-0` goal placeholders remain in `fact_goal` pending cleanup approval; `dq_results.empty_goal_placeholders` therefore reports an `ERROR`.
+- The latest full DQ run found zero strict empty `0-0` placeholders in `fact_goal`. Placeholder cleanup is approval-controlled and remains separate from routine ETL.
 - The source snapshots contain scoreboard/event goal gaps and unknown-minute events; the pipeline preserves and reports them instead of inventing events.

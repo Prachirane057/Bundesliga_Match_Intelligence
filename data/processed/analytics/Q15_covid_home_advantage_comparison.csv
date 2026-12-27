@@ -1,0 +1,7 @@
+period,league_shortcut,matches,home_win_pct,draw_pct,away_win_pct,empty_or_null_attendance,avg_attendance
+Before COVID,bl1,3060,45.26,24.02,30.72,1652,43148.0
+2020/21 · COVID,bl1,306,42.16,26.47,31.37,295,5782.0
+After COVID,bl1,1530,44.05,24.9,31.05,1493,42062.0
+Before COVID,bl2,3060,43.1,28.89,28.01,2001,17869.0
+2020/21 · COVID,bl2,306,45.1,23.53,31.37,295,4242.0
+After COVID,bl2,1530,43.53,25.49,30.98,1511,20035.0

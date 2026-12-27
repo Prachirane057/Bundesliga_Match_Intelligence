@@ -52,3 +52,70 @@ def test_etl_monitor_excludes_data_quality_runs(monkeypatch, etl_log_engine):
         "full_refresh",
     ]
     assert "data_quality_checks" not in set(history["pipeline_step"])
+
+
+def test_goal_overview_uses_scoreboards_for_total_goals(monkeypatch):
+    engine = create_engine("sqlite:///:memory:")
+    with engine.begin() as connection:
+        connection.execute(text("""
+            CREATE TABLE fact_match (
+                match_id INTEGER PRIMARY KEY,
+                league_shortcut TEXT,
+                season_start_year INTEGER,
+                matchday INTEGER,
+                home_team_id INTEGER,
+                away_team_id INTEGER,
+                home_goals_ft INTEGER,
+                away_goals_ft INTEGER,
+                is_finished BOOLEAN
+            )
+        """))
+        connection.execute(text("""
+            CREATE TABLE fact_goal (
+                goal_id INTEGER PRIMARY KEY,
+                match_id INTEGER,
+                minute INTEGER,
+                is_penalty BOOLEAN,
+                is_own_goal BOOLEAN,
+                is_overtime BOOLEAN,
+                scoring_team_id INTEGER
+            )
+        """))
+        connection.execute(text("""
+            INSERT INTO fact_match VALUES
+                (1, 'bl1', 2024, 1, 10, 20, 2, 1, TRUE),
+                (2, 'bl1', 2024, 1, 20, 10, 0, 0, TRUE)
+        """))
+        connection.execute(text("""
+            INSERT INTO fact_goal VALUES
+                (1, 1, 12, FALSE, FALSE, FALSE, NULL)
+        """))
+
+    monkeypatch.setattr(queries, "engine", engine)
+
+    overview = queries.get_goal_overview("bl1", 2024).iloc[0]
+
+    assert overview["total_goals"] == 3
+    assert overview["goals_per_match"] == 1.5
+    assert overview["home_goals"] == 2
+    assert overview["away_goals"] == 1
+    assert overview["recorded_goal_events"] == 1
+    assert overview["event_mismatch_matches"] == 1
+    assert overview["unassigned_goal_events"] == 1
+
+    engine.dispose()
+
+
+def test_sql_analysis_includes_all_30_queries():
+    from src.analytics.run_sql_analysis import (
+        QUERIES,
+        load_extended_queries,
+    )
+
+    queries_by_name = {**QUERIES, **load_extended_queries()}
+
+    assert len(queries_by_name) == 30
+    assert all(
+        any(name.startswith(f"Q{number:02d}_") for name in queries_by_name)
+        for number in range(1, 31)
+    )

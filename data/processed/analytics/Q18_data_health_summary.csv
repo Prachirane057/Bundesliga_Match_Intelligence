@@ -1,0 +1,2 @@
+total_runs,successful_runs,failed_runs,dq_check_results,failed_error_rules,rejected_goal_records,standings_mismatches,last_completed_run_utc
+19,17,2,86,1,54,0,2026-12-25 12:46:56.810062+00:00

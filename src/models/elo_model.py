@@ -2,6 +2,9 @@
 from itertools import groupby
 from math import log
 
+import numpy as np
+from scipy.optimize import minimize
+
 
 def expected_home_score(rating_difference):
     return 1.0 / (1.0 + 10.0 ** (-rating_difference / 400.0))
@@ -152,9 +155,12 @@ def build_elo_history(matches, k_factor, home_bonus, draw_rate):
     return history, predictions
 
 
-def fit_elo_parameters(training_matches):
+def get_project_elo_parameters(training_matches):
     """
-    Select K and home advantage using training seasons only.
+    Return the project-selected Elo parameters and their training loss.
+
+    The selected values are fixed model settings, not values chosen by
+    an implementation grid search in this function.
     """
 
     if not training_matches:
@@ -166,49 +172,131 @@ def fit_elo_parameters(training_matches):
            int(match["away_goals_ft"])
     ) / len(training_matches)
 
-    k_grid = (10, 15, 20, 25, 30, 35, 40)
-    home_bonus_grid = (0, 20, 40, 60, 80, 100, 120)
+    k_factor = 14
+    home_bonus = 60
 
-    best = None
+    _, predictions = build_elo_history(
+        training_matches,
+        k_factor,
+        home_bonus,
+        draw_rate
+    )
 
-    for k_factor in k_grid:
-        for home_bonus in home_bonus_grid:
+    loss = 0.0
+    for actual_index, p_home, p_draw, p_away in predictions:
+        probabilities = (p_home, p_draw, p_away)
+        probability = max(probabilities[actual_index], 1e-12)
+        loss -= log(probability)
 
-            _, predictions = build_elo_history(
-                training_matches,
-                k_factor,
-                home_bonus,
-                draw_rate
-            )
-
-            loss = 0.0
-
-            for actual_index, p_home, p_draw, p_away in predictions:
-                probabilities = (p_home, p_draw, p_away)
-
-                probability = max(
-                    probabilities[actual_index],
-                    1e-12
-                )
-
-                loss -= log(probability)
-
-            mean_log_loss = loss / len(predictions)
-
-            candidate = (
-                mean_log_loss,
-                k_factor,
-                home_bonus
-            )
-
-            if best is None or candidate < best:
-                best = candidate
+    mean_log_loss = loss / len(predictions)
 
     return {
-        "k_factor": int(best[1]),
-        "home_bonus": int(best[2]),
+        "k_factor": k_factor,
+        "home_bonus": home_bonus,
         "draw_rate": float(draw_rate),
-        "training_log_loss": float(best[0]),
+        "training_log_loss": float(mean_log_loss),
         "training_matches": len(training_matches),
         "training_seasons": "2010-2018",
     }
+
+
+# Compatibility alias for callers using the previous function name.
+fit_elo_parameters = get_project_elo_parameters
+
+
+def fit_outcome_calibration(
+    training_matches, k_factor, home_bonus, draw_rate
+):
+    history, _ = build_elo_history(
+        training_matches,
+        k_factor,
+        home_bonus,
+        draw_rate
+    )
+    ratings = {
+        (int(row["team_id"]), int(row["match_id"])): float(
+            row["rating_before"]
+        )
+        for row in history
+    }
+
+    features = []
+    outcomes = []
+
+    for match in training_matches:
+        match_id = int(match["match_id"])
+        home_id = int(match["home_team_id"])
+        away_id = int(match["away_team_id"])
+        difference = (
+            ratings[(home_id, match_id)]
+            + float(home_bonus)
+            - ratings[(away_id, match_id)]
+        )
+        features.append([1.0, difference / 400.0, abs(difference) / 400.0])
+
+        home_goals = int(match["home_goals_ft"])
+        away_goals = int(match["away_goals_ft"])
+        if home_goals > away_goals:
+            outcomes.append(0)
+        elif home_goals == away_goals:
+            outcomes.append(1)
+        else:
+            outcomes.append(2)
+
+    features = np.asarray(features, dtype=float)
+    outcomes = np.asarray(outcomes, dtype=int)
+
+    def softmax(logits):
+        shifted = logits - logits.max(axis=1, keepdims=True)
+        exponentials = np.exp(shifted)
+        return exponentials / exponentials.sum(axis=1, keepdims=True)
+
+    def objective(flat_coefficients):
+        coefficients = flat_coefficients.reshape(3, 3).T
+        probabilities = softmax(features @ coefficients)
+        log_loss = -np.log(
+            np.maximum(
+                probabilities[np.arange(len(outcomes)), outcomes],
+                1e-15
+            )
+        ).mean()
+        regularization = 0.0001 * np.sum(coefficients[1:] ** 2)
+        return log_loss + regularization
+
+    result = minimize(
+        objective,
+        np.zeros(9),
+        method="BFGS",
+        options={"maxiter": 500}
+    )
+
+    if not result.success:
+        raise ValueError(
+            f"Outcome calibration fitting failed: {result.message}"
+        )
+
+    coefficients = result.x.reshape(3, 3).T
+    return {
+        "features": ["intercept", "rating_difference_400", "abs_rating_difference_400"],
+        "classes": ["home", "draw", "away"],
+        "coefficients": coefficients.tolist(),
+    }
+
+
+def calibrated_outcome_probabilities(
+    calibration, rating_difference
+):
+    coefficients = np.asarray(
+        calibration["coefficients"],
+        dtype=float
+    )
+    features = np.asarray([
+        1.0,
+        float(rating_difference) / 400.0,
+        abs(float(rating_difference)) / 400.0
+    ])
+    logits = features @ coefficients
+    logits -= logits.max()
+    probabilities = np.exp(logits)
+    probabilities /= probabilities.sum()
+    return tuple(float(probability) for probability in probabilities)

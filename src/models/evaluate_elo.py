@@ -5,6 +5,7 @@ from pathlib import Path
 
 from sqlalchemy import text
 from src.db import engine
+from src.models.elo_model import calibrated_outcome_probabilities
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -228,7 +229,13 @@ def main():
         difference = home_rating + home_bonus - away_rating
         expected = expected_home_score(difference)
 
-        elo_probs = probabilities(expected, draw_rate)
+        if params.get("outcome_calibration"):
+            elo_probs = calibrated_outcome_probabilities(
+                params["outcome_calibration"],
+                home_rating + home_bonus - away_rating
+            )
+        else:
+            elo_probs = probabilities(expected, draw_rate)
 
         actual = actual_outcome(
             int(match["home_goals_ft"]),

@@ -1,10 +1,39 @@
 {
-    "k_factor": 35,
-    "home_bonus": 80,
+    "k_factor": 14,
+    "home_bonus": 60,
     "draw_rate": 0.26379811183732754,
-    "training_log_loss": 1.0373578361972053,
+    "training_log_loss": 1.0417175677577986,
     "training_matches": 5508,
     "training_seasons": "2010-2018",
+    "outcome_calibration": {
+        "features": [
+            "intercept",
+            "rating_difference_400",
+            "abs_rating_difference_400"
+        ],
+        "classes": [
+            "home",
+            "draw",
+            "away"
+        ],
+        "coefficients": [
+            [
+                0.07246285841472853,
+                -0.10476372473010151,
+                0.0323015852894555
+            ],
+            [
+                1.3773880851869256,
+                0.1031909484192794,
+                -1.480580996991165
+            ],
+            [
+                0.17663878787900808,
+                -0.4468399048255538,
+                0.2702029684598772
+            ]
+        ]
+    },
     "model": "Elo with home advantage and goal-difference multiplier",
     "rating_initialization": 1500,
     "rating_scope": "Shared across BL1 and BL2; existing team ratings carry across leagues.",

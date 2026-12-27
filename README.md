@@ -53,9 +53,21 @@ python -m src.load.load_data --mode incremental --processed-dir $stage
 if ($LASTEXITCODE -ne 0) { throw "ETL failed; inspect the run log before taking further action." }
 ```
 
+Incremental API extraction skips complete historical seasons and only considers unfinished seasons or seasons whose cached and live `lastUpdateDateTime` sets differ:
+
+```powershell
+python -m src.extract.fetch_openligadb --all --incremental --output-root data/raw
+```
+
+To rebuild from existing raw snapshots without calling the API:
+
+```powershell
+python -m src.pipeline --mode incremental --from-raw
+```
+
 The incremental loader uses the configured primary/composite keys and records run status in `etl_run_log`. A failed load transaction is rolled back; the corresponding failed run-log entry is persisted separately. Review the extracted/loaded counts and verify database integrity after every production load.
 
-The current transformed dataset has 9,792 matches, 27,929 valid goal events, 54 rejected source records, 576 standings rows, 55 teams, 274 venues, and 2 leagues (38,682 rows total). The standings transformation derives computed points from finished match results and records `points_diff` as official minus computed points.
+The current verified PostgreSQL state has 9,792 matches, 27,929 active goal events, 54 rejected source records, 576 standings rows, 55 teams, 274 venues, and 2 leagues. The standings transformation derives computed points from finished match results and records `points_diff` as official minus computed points.
 
 Run the configured database quality checks with:
 
@@ -63,11 +75,11 @@ Run the configured database quality checks with:
 python -m src.quality.run_dq_checks
 ```
 
-This command writes DQ run/result records to PostgreSQL and exits nonzero when an ERROR check fails. The 53 strict empty 0–0 placeholders are intentionally still present in production; until separately approved cleanup, `empty_goal_placeholders` correctly reports an ERROR rather than a pass. Do not run `--apply-goal-placeholder-cleanup` without explicit approval and a validated persistent staging manifest.
+This command writes DQ run/result records to PostgreSQL and exits nonzero when an ERROR check fails. The latest full check run reported no strict empty 0–0 placeholders. Placeholder cleanup remains approval-controlled and should not be run without an explicit request and a validated persistent staging manifest.
 
 ## Models
 
-- Elo ratings are implemented in `src/models/elo_model.py`; `src/models/run_elo.py` rebuilds and writes the production Elo table. The current verified evaluation uses 2010–2018 for fitting and 2019–2025 for testing. Do not rebuild stored Elo results unless their inputs or implementation have changed and a rebuild is approved.
+- Elo ratings are implemented in `src/models/elo_model.py`; `src/models/run_elo.py` rebuilds and writes the production Elo table. The current project-selected settings are base K=14 and home bonus=60; 2010–2018 is used for training loss/calibration and 2019–2025 for testing. Do not rebuild stored Elo results unless their inputs or implementation have changed and a rebuild is approved.
 - `src/models/evaluate_elo.py` evaluates stored pre-match ratings against the holdout matches and writes local prediction and metrics files.
 - `src/models/run_simulation.py` produces seeded Monte Carlo season projections (10,000 simulations at matchdays 10, 20, and 30) and writes results to PostgreSQL. Rebuild model outputs only when necessary.
 
@@ -79,7 +91,9 @@ Launch locally from the repository root:
 python -m streamlit run app/app.py
 ```
 
-The seven primary pages are `01 Time Machine Table`, `02 Team Profile`, `03 Match Predictor`, `04 Title & Relegation Race`, `05 Home Advantage Lab`, `06 Model Report Card`, and `07 Data Health`. Previous sections remain available as `EXTRA · Overview`, `EXTRA · Elo Rankings`, `EXTRA · Match Centre`, and `EXTRA · Goal Intelligence`. They read their data through `app/queries.py`; the application does not call external APIs or run ETL/model writes when rendering pages.
+The eight primary pages are `01 Time Machine Table`, `02 Team Profile`, `03 Goal Intelligence`, `04 Match Predictor`, `05 Title & Relegation Race`, `06 Home Advantage Lab`, `07 Model Report Card`, and `08 Data Health`. Previous sections remain available as `EXTRA · Overview`, `EXTRA · Elo Rankings`, and `EXTRA · Match Centre`. They read their data through `app/queries.py`; the application does not call external APIs or run ETL/model writes when rendering pages.
+
+The Competition Control sidebar filters league, season, club, and matchday. Selecting all leagues or seasons pools completed-match results for aggregate KPIs and club totals instead of displaying separate season rows. Season-specific selections retain their league-season detail. Monte Carlo probabilities are pooled by simulation count; Data Health remains a global operational view.
 
 Project documentation is in `docs/` (`ER_DIAGRAM.md`, `DATA_DICTIONARY.md`, `FINAL_REPORT.md`, `PERFORMANCE_EXPLAIN_ANALYZE.md`).
 
@@ -99,15 +113,14 @@ PostgreSQL integration tests require dedicated isolated databases—not the prod
 
 The source snapshots contain known gaps and inconsistencies; the project preserves and reports them rather than inventing events or changing match scores:
 
-- 152 finished matches have scoreboard goals without corresponding goal events in the snapshots or `fact_goal`.
-- 25 of 32 league-season groups have aggregate goal differences.
-- BL2 2010 and BL2 2011 have known scoreboard/event differences.
-- 137 fixtures contain unknown-minute events, so event ordering can be ambiguous.
+- 321 finished matches have goal-event counts that differ from their scoreboard goals; source event totals should not be substituted for final match scores.
+- 3,308 active goal events have NULL minutes.
+- BL2 2010 and BL2 2011 have large known scoreboard/event differences.
 - Seven fixtures have repeated scorer/minute patterns.
 - BL1 2025 match 77430 has inconsistent source score snapshots.
 - Invalid minute 901 and implausible attendance 450,000 are normalized to NULL by the existing transformation rules.
-- The production `fact_goal` table retains 53 strict empty 0–0 placeholders pending separate cleanup approval; its count is therefore 27,982. The 41 metadata-bearing 0–0 events and rejected goal 4140 are distinct and preserved.
+- The latest full DQ run found zero strict empty 0–0 placeholders. Metadata-bearing 0–0 events and rejected goal 4140 are distinct and preserved.
 
 ## Verified production state
 
-As of 2026-12-24, the authorized incremental ETL completed as run 15 with 38,682 rows extracted and 53 rejected-goal audit rows inserted. The quality run 16 recorded 12 passing checks and one failed ERROR check (`empty_goal_placeholders`, 53 rows), consistent with the preserved-placeholder policy. No Elo/simulation rebuild or placeholder cleanup is part of the routine ETL.
+As of 2026-12-27, the repository's 50 tests pass and 2 integration tests are skipped without their dedicated isolated databases. The 30 analytical SQL queries execute successfully against the production database. The latest full DQ run passed 20 of 21 rules; the only failed rule is WARN-level goal-event/scoreboard reconciliation (321 mismatched matches). No Elo/simulation rebuild or placeholder cleanup is part of dashboard rendering.

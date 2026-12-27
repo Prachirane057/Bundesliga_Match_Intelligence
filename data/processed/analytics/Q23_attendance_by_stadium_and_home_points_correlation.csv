@@ -1,0 +1,276 @@
+venue_id,stadium,city,reported_matches,average_attendance,attendance_home_points_correlation
+52.0,,,112,20017.0,0.10601090535840023
+34.0,Allianz Arena,München,92,54722.0,0.36630834401433965
+22.0,Olympiastadion,Berlin,79,46853.0,-0.18719325179199162
+28.0,BayArena,Leverkusen,77,28440.0,-0.0214441292254695
+183.0,Commerzbank-Arena,Frankfurt,63,48003.0,0.061477750202335854
+511.0,WIRSOL Rhein-Neckar-Arena,Sinsheim,59,27814.0,0.12968462244757067
+403.0,Veltins-Arena,Gelsenkirchen,57,61067.0,-0.026876122475795905
+20.0,Volkswagen Arena ,Wolfsburg,55,25279.0,0.047813347583756174
+437.0,Fritz-Walter-Stadion,Kaiserslautern,49,28554.0,-0.11655117907067915
+35.0,Signal Iduna Park,Dortmund,47,78130.0,-0.050435155022069994
+350.0,Eintracht-Stadion,Braunschweig,46,21118.0,-0.08614426620847505
+73.0,Millerntor-Stadion,Hamburg,45,26931.0,-0.0013980354497957806
+509.0,RheinEnergieStadion ,Köln,45,46698.0,-0.31261521202560627
+36.0,Weserstadion,Bremen,45,38474.0,0.053173342580835885
+444.0,Borussia-Park,Mönchengladbach,43,49887.0,-0.2528573683668145
+598.0,Sparkassen-Erzgebirgsstadion,Aue,40,9078.0,-0.10348983180352779
+493.0,Mercedes-Benz Arena,Stuttgart,38,52922.0,0.2912558613133715
+478.0,Red Bull Arena,Leipzig,37,39303.0,0.04674554841488162
+184.0,Signal-Iduna-Park,Dortmund,36,75760.0,-0.14962969256869005
+492.0,Weser-Stadion,Bremen,35,40790.0,0.08752882824741352
+354.0,Audi-Sportpark,Ingolstadt,34,9718.0,0.07089802656736377
+966.0,Schwarzwald-Stadion,Freiburg,34,24176.0,0.20449143765851832
+1030.0,Volksparkstadion,Hamburg,34,48765.0,-0.2423917482718999
+597.0,Audi Sportpark,Ingolstadt,32,9452.0,0.08361653004070262
+836.0,SchücoArena,Bielefeld,32,17895.0,0.0019681093093777044
+84.0,Stadion der Freundschaft,Cottbus,30,9725.0,-0.2260940013193264
+815.0,An der Alten Försterei,Berlin,29,20143.0,-0.13416078909070855
+167.0,Esprit-Arena,Düsseldorf,29,33690.0,0.33596661433068375
+16.0,Hardtwaldstadion,Sandhausen,29,5564.0,-0.34354273619639836
+53.0,ESPRIT Arena,Düsseldorf,28,33599.0,-0.38022000966076963
+404.0,Imtech Arena,Hamburg ,28,52301.0,0.19458235305220972
+409.0,rewirpowerSTADION,Bochum,28,17149.0,0.2090076751515444
+412.0,Schauinsland-Reisen-Arena,Duisburg,28,15490.0,-0.09264973029523924
+494.0,SGL Arena,Augsburg,28,29663.0,-0.1879148467660698
+74.0,Wildparkstadion,Karlsruhe,28,14771.0,0.0006137485194806153
+722.0,Benteler-Arena,Paderborn,27,9566.0,0.12556724018866838
+516.0,MAGE SOLAR Stadion,Freiburg,26,24373.0,-0.172526235550866
+1029.0,WWK Arena,Augsburg,25,27486.0,-0.25311210852599303
+800.0,Grundig Stadion,Nürnberg,24,38013.0,-0.08858814937559378
+1103.0,Opel Arena,Mainz,24,28492.0,-0.17384700926606134
+178.0,Allianz-Arena,München,21,55686.0,0.3038486072194515
+465.0,Coface Arena,Mainz,21,31199.0,-0.20483882594281216
+845.0,HDI Arena,Hannover,21,43262.0,-0.24994803971048263
+1094.0,DDV-Stadion,Dresden,20,27785.0,-0.49702582200736134
+642.0,Glücksgas Stadion,Dresden,20,27378.0,0.08797261098243513
+411.0,Voith-Arena,Heidenheim,20,11733.0,0.0496465453603802
+429.0,Coface-Arena,Mainz,19,31021.0,-0.06467204650514445
+944.0,HDI-Arena,Hannover,19,40132.0,-0.11972963915623665
+1111.0,Max-Morlock-Stadion,Nürnberg,19,30231.0,-0.21675942047329003
+799.0,Scholz Arena,Aalen,19,7879.0,0.33398084090305263
+445.0,Stadion im Borussia-Park,Mönchengladbach,19,51705.0,-0.11281312896393134
+798.0,Trolli Arena,Fürth,19,13086.0,-0.4251957311510777
+1104.0,BWT-Stadion am Hardtwald,Sandhausen,18,6406.0,-0.29252716458237055
+997.0,Continental Arena,Regensburg,18,11064.0,-0.20882423603122
+948.0,Merck-Stadion am Böllenfalltor,Darmstadt,18,15152.0,0.1764158641830199
+1107.0,Sportpark Ronhof | Thomas Sommer,Fürth,18,9348.0,-0.25503479966539977
+1093.0,Vonovia Ruhrstadion,Bochum,18,16606.0,-0.1713370097372865
+19.0,Holstein-Stadion ,Kiel,17,10524.0,-0.2770753000879954
+435.0,Volkswagen-Arena,Wolfsburg,17,27006.0,-0.24376962597972243
+182.0,Stadion an der Alten Försterei,Berlin,16,17307.0,0.11628413823128657
+33.0,Veltins Arena,Gelsenkirchen,15,54484.0,-0.19500499100640392
+426.0,Mercedes-Benz-Arena,Stuttgart,14,51591.0,0.5524761550944156
+427.0,Rhein-Energie-Stadion,Köln,14,46450.0,-0.039388517296773236
+82.0,Alte Försterei,Berlin,13,15411.0,0.20048640913566787
+366.0,Trolli-Arena,Fürth,13,11478.0,-0.46255181356041025
+1079.0,WWK-Arena,Augsburg,13,27551.0,0.07475289711777668
+1080.0,Jonathan-Heimes-Stadion am Böllenfalltor,Darmstadt,12,16875.0,0.4416711253782005
+789.0,Müngersdorfer Stadion,Köln,12,43167.0,-0.274978060697274
+701.0,Volksbank-Stadion,Frankfurt,12,7097.0,0.4111592756635126
+787.0,Volksbank Stadion,Frankfurt,12,5437.0,-0.4457138008393933
+1081.0,Opel-Arena,Mainz,11,28639.0,-0.2602531818292066
+32.0,Borussia Park,Mönchengladbach,10,48477.0,0.4205073672821666
+362.0,Imtech-Arena,Hamburg,10,54741.0,-0.03471486141175104
+425.0,AWD-Arena,Hannover,9,47257.0,-0.3562962426916049
+29.0,AWD Arena,Hannover,9,38767.0,-0.34052322892852577
+30.0,Commerzbank Arena,Frankfurt,8,41950.0,0.09908330433814366
+423.0,Glücksgas-Stadion,Dresden,8,24961.0,0.154068117799657
+180.0,MSV-Arena,Duisburg,8,15011.0,0.3070418845089658
+26.0,badenova Stadion,Freiburg,7,20043.0,-0.4344867504614878
+900.0,Ostseestadion,Rostock,7,22136.0,-0.030717570676015542
+190.0,Rewirpower-Stadion,Bochum,7,13306.0,-0.03901739457341033
+428.0,SGL-Arena,Augsburg,7,29841.0,-0.8014160641461922
+710.0,Stadion Nürnberg,Nürnberg,7,32006.0,-0.04971995661919346
+644.0,AWD-Arena,,6,41833.0,-0.7994261595321351
+21.0,easyCredit Stadion,Nürnberg,6,34694.0,0.15997830683707956
+165.0,Energieteam-Arena,Paderborn,6,8018.0,0.7809016485594489
+1315.0,Merkur Spiel-Arena,Düsseldorf,6,32376.0,-0.16300332816183818
+1291.0,PreZero Arena,Sinsheim,6,23741.0,0.30456989340508916
+188.0,Rhein-Neckar-Arena,Hoffenheim,6,26125.0,-0.4338609156373124
+31.0,Rhein Energie Stadion ,Köln,6,48317.0,-0.4790655015149944
+339.0,Scholz-Arena,Aalen,6,7619.0,-0.1386754674746093
+730.0,Betzenberg,Kaiserslautern,5,38975.0,-0.13018977753792044
+23.0,Bruchwegstadion,Mainz,5,20260.0,-0.25000000000000006
+432.0,Easy-Credit-Stadion,Nürnberg,5,43409.0,0.4380217704925408
+83.0,Fritz Walter Stadion,Kaiserslautern,5,45926.0,0.16314466930117397
+1.0,Jahnstadion,Regensburg,5,6700.0,0.03671274159493791
+171.0,Millerntor,Hamburg,5,27390.0,0.48634382610819094
+170.0,Schüco-Arena,Bielefeld,5,12858.0,0.46623852833238855
+89.0,Tivoli,Aachen,5,16708.0,-0.20640671750682166
+434.0,Wirsol Rhein-Neckar-Arena,Hoffenheim,5,25475.0,-0.07817123257904089
+797.0,Am Elsterweg,Wolfsburg,4,27436.0,0.5682492011486258
+1010.0,Benteler Arena,Paderborn,4,14579.0,0.578908300667158
+81.0,DKB-Arena,Rostock,4,15225.0,-0.46957525542245543
+10.0,Erzgebirgsstadion ,Aue,4,10903.0,0.6838632053947603
+356.0,Frankfurter Volksbank-Stadion,Frankfurt,4,2877.0,
+27.0,HSH Nordbank Arena ,Hamburg,4,41058.0,0.05789661245532438
+795.0,Sparkassenstadion,Aue,4,8025.0,-0.6787121874521764
+486.0,easyCredit-Stadion,Nürnberg,3,45373.0,-0.891071137031572
+64.0,Energieteam Arena,Paderborn,3,10070.0,0.9638234561805445
+662.0,Esprit-Arena,,3,42809.0,-0.9911193072336059
+164.0,Impuls-Arena,Augsburg,3,20788.0,-0.962408086214752
+674.0,Imtech-Arena,,3,53333.0,
+724.0,Jahn-Stadion,Regensburg,3,8939.0,-0.3079681057001449
+643.0,Mercedes-Benz-Arena,,3,49180.0,
+37.0,Mercedes Benz Arena ,Stuttgart,3,39167.0,0.3812464258315117
+723.0,Millerntorstadion,Hamburg,3,23733.0,-0.15941600784134796
+357.0,Osnatel-Arena,Osnabrück,3,13433.0,-0.1889822365046136
+185.0,Rhein-Neckar-Arena,Sinsheim,3,26750.0,0.9661674996385943
+405.0,Ruhrstadion,Bochum,3,17011.0,0.9962388134273046
+648.0,SGL-Arena,,3,28773.0,
+72.0,Stadion Niederrhein,Oberhausen,3,5872.0,-0.9962966725542991
+661.0,Trolli-Arena,,3,17015.0,0.5
+484.0,Wedaustadion,Duisburg,3,14590.0,-0.9915217135494677
+517.0,Wirsol Rhein-Neckar-Arena,,3,26817.0,-0.9707253433941508
+709.0, Mercedes-Benz Arena,Stuttgart,2,49750.0,-1.0
+665.0,Alianz-Arena,München,2,71000.0,
+433.0,Badenova-Stadion,Freiburg,2,23150.0,
+660.0,Coface-Arena,,2,29729.0,
+671.0,Commerzbank-Arena,,2,49300.0,-1.0
+629.0,Frankfurter Volksbank Stadion,Frankfurt,2,5515.0,1.0
+646.0,MAGE SOLAR Stadion,,2,22500.0,1.0
+654.0,Mercedes-Benz-Arena,Stadt,2,48700.0,-1.0
+79.0,MSV Arena,Duisburg,2,15209.0,
+773.0,Revirpowerstadion,Bochum,2,19634.0,
+788.0,Rheinenergie Stadion,Köln,2,48000.0,
+85.0,Schüco Arena,Bielefeld,2,11403.0,
+441.0,Stadion am Böllenfalltor,Darmstadt,2,16575.0,1.0
+186.0,Stadion am Bruchweg,Mainz,2,23726.0,
+649.0,Stadion im Borussia-Park,Stadt,2,50000.0,
+436.0,Stadion im Borussia-Park,Gladbach,2,50205.0,1.0
+645.0,Stadion im Borussia-Park,,2,48097.0,
+628.0,Städtisches Jahnstadion,Regensburg,2,8145.0,
+659.0,Veltins-Arena,,2,61337.0,
+983.0, Veltins Arena,Schalke,1,60000.0,
+485.0,AA,München,1,31000.0,
+669.0,Allianz-Arena,,1,71000.0,
+653.0,Allianz Arena,,1,71000.0,
+385.0,Arena Auf Schalke,Gelsenkirchen,1,61673.0,
+1096.0,BayArena,Leverfkusen,1,28882.0,
+1172.0,Bremer Brücke,Osnabrück,1,1000.0,
+666.0,Commerzbankarena,Frankfurt,1,45000.0,
+693.0,Dreisamstadion,Freiburg,1,24000.0,
+655.0,Easy-Credit-Stadion,,1,40171.0,
+765.0,Eintracht-Stadion,,1,19850.0,
+359.0,Eintracht-Stadion an der Hamburger Strasse,Braunschweig,1,23000.0,
+906.0,Erzgebirg-Stadion,Aue,1,7000.0,
+1344.0,Erzgebirgsstadion,Aue-Bad Schlema,1,1000.0,
+847.0,Erzgebirgstadion,Aue,1,8000.0,
+946.0,Flyeralarm Arena,Würzburg,1,13000.0,
+668.0,Frankenstadion,Nürnberg,1,37586.0,
+67.0,Frankfurter VB Stadion,Frankfurt/Main,1,5000.0,
+767.0,Fritz-Walter-Stadion,,1,32925.0,
+630.0,Glückgas Stadion,Dresden,1,9772.0,
+508.0,Gottlieb-Daimler-Stadion,Stuttgart,1,50000.0,
+1482.0,Home Deluxe Arena,Paderborn,1,14701.0,
+87.0,impuls Arena,Augsburg,1,30000.0,
+656.0,Imtech-Arena,Stadt,1,53121.0,
+1084.0,Jonathan-Heimes-Stadion am Böllenfalltor	,Darmstadt,1,16000.0,
+664.0,MAGE SOLAR Stadion,Stadt,1,24000.0,
+1113.0,Max Morlock Stadion,Nürnberg,1,29813.0,
+490.0,Mega Solar Stadion,Freiburg,1,22000.0,
+1295.0,Merkur Spielarena,Düsseldorf,1,52000.0,
+1106.0,Millerntor-Stadion,"""Hamburg",1,29085.0,
+1151.0,Millerntor-Stadion,Hamburgt,1,28742.0,
+1095.0,Neckarstadion,Stuttgart,1,38200.0,
+169.0,Niederrheinstadion,Oberhausen,1,5000.0,
+934.0,Olympiastadion Berlin,Berlin,1,51953.0,
+13.0,osnatel Arena ,Osnabrück,1,14400.0,
+78.0,Playmobilstadion,Fürth,1,7450.0,
+1294.0,PreZero-Arena,Sinsheim,1,28350.0,
+1086.0,Red Bull Arena,Leibzig,1,42558.0,
+495.0,ReinEnergieStadion,Köln,1,48000.0,
+774.0,Revirpower-Stadion,Bochum,1,14100.0,
+25.0,rewirpower Stadion,Bochum,1,10110.0,
+24.0,Rhein Neckar Arena,Sinsheim,1,30150.0,
+786.0,Rheinenergie Stadion (Müngersdorfer Stadion),Köln,1,42000.0,
+650.0,Ruhrstadion,,1,15000.0,
+406.0,Schauinsland-Reisen Arena,Duisburg,1,23686.0,
+1085.0,Schwarzwald-Stadion	,Freiburg,1,24000.0,
+672.0,Signal-Iduna-Park,,1,80000.0,
+764.0,Signal-Iduna Park,Dortmund,1,80100.0,
+772.0,Sparkassen-Ergebirge-Stadion,Aue,1,5000.0,
+766.0,Sparkassen-Erzgebirgestadion,,1,6500.0,
+1314.0,Sparkassen-Erzgebirgstadion,Aue,1,9000.0,
+1092.0,Sportpark Ronhof Thomas Sommer,Fürth,1,8465.0,
+796.0,St. d. Freundschaft,Cottbus,1,7000.0,
+658.0,Stadio der Freundschaft,Cottbus,1,8820.0,
+421.0,Stadion,Stadt,1,41800.0,
+721.0,Stadion am Bornheimer Hang,Frankfurt,1,2600.0,
+602.0,Stadion am Millerntor,Hamburg,1,18300.0,
+673.0,Stadion Nürnberg,,1,50000.0,
+720.0,Städtisches Stadion,Nürnberg,1,40000.0,
+1002.0,Ursapharm-Arena an der Kaiserlinde,Elversberg,1,8371.0,
+1316.0,Veltins Arena,Geldenkirchen,1,61433.0,
+670.0,Volkswagen-Arena,Stadt,1,25000.0,
+692.0,VW-Arena,Wolfsburg,1,29723.0,
+667.0,Weserstadion,,1,39114.0,
+676.0,Westfalenstadion,,1,80645.0,
+905.0,Wildpark-Stadion,Karlsruhe,1,12091.0,
+1345.0,Zur alten Försterei,Berlin,1,0.0,
+420.0,,Cottbus,1,12000.0,
+1169.0,,Stuttgart,1,49670.0,
+785.0, Coface Arena,Mainz,0,,
+942.0, Eintracht-Stadion,Braunschweig,0,,
+491.0,Alianz Arena,München,0,,
+80.0,alter Försterei,Berlin,0,,
+1742.0,Avnet Arena,Magdeburg,0,,
+881.0,Böllenfalltor,Darmstadt,0,,
+982.0,Borussia Park,Gladbach,0,,
+985.0,Borussia Park,Gladbach		,0,,
+442.0,Commerzbank-Arema,Frankfurt,0,,
+887.0,Commerzbank-Arena,Frankfurt am Main,0,,
+1346.0,Deutsche Bank Park,Frankfurt,0,,
+61.0,Eintrachtstadion,Braunschweig,0,,
+514.0,ESPRIT arena,,0,,
+498.0,Frankfurter Voksbankstadion,Frankfurt,0,,
+943.0,Frankfurter Volksbank Stadion,Frankfurt am Main,0,,
+1098.0,Hamburg,Volksparkstadion,0,,
+1821.0,Heinz-von-Heiden-Arena,Hannover,0,,
+168.0,HSH-Nordbank-Arena,Hamburg,0,,
+776.0,Mage-Solar-Stadion,Freiburg,0,,
+467.0,MDCC-Arena,Magdeburg,0,,
+777.0,Millerntor Stadion,Hamburg,0,,
+977.0,Olympiastadion,Berlin			,0,,
+57.0,Preußenstadion,Münster,0,,
+677.0,Red-Bull-Arena,Leipzig,0,,
+978.0,Rhein Energie Stadion,Köln			,0,,
+2.0,Rudolf-Harbig-Stadion,Dresden,0,,
+1279.0,Schauinsland-Reisen-Arena,,0,,
+970.0,Schwarzwaldstadion,Freiburg,0,,
+974.0,Signal Iduna Park,Dortmund	,0,,
+1483.0,Sportpark Ronhof,Fürth,0,,
+967.0,Stadion am Laubenweg,Fürth,0,,
+515.0,Trolli ARENA,,0,,
+984.0,Veltins Arena,Schalke,0,,
+652.0,Volkswagenarena,Wolfsburg,0,,
+616.0,Wildparkstadion,Kalsruhe,0,,
+1296.0,,sorry,0,,
+744.0,,Dortmund,0,,
+1202.0,,München,0,,
+613.0,,Stuttgart,0,,
+513.0,,Berlin,0,,
+708.0,,Bremen,0,,
+1474.0,,,0,,
+719.0,,Hannover,0,,
+810.0,,Paderborn,0,,
+986.0,,Schalke,0,,
+573.0,,München,0,,
+166.0,,Köln,0,,
+487.0,,Wolfsburg,0,,
+497.0,,Frankfurt,0,,
+980.0,,Hoffenheim,0,,
+,,,0,,
+844.0,,Gladbach,0,,
+1461.0,,,0,,
+843.0,,Freiburg,0,,
+1475.0,,,0,,
+1362.0,,,0,,
+1091.0,,,0,,
+1082.0,,Sinsheim,0,,
+979.0,,Augsburg,0,,
+430.0,,Hamburg,0,,
+1217.0,,Mönchengladbach,0,,
+489.0,,Leverkusen,0,,
+153.0,,Mainz,0,,

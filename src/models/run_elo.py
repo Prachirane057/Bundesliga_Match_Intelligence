@@ -7,7 +7,8 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from src.db import engine
 from src.models.elo_model import (
     build_elo_history,
-    fit_elo_parameters
+    get_project_elo_parameters,
+    fit_outcome_calibration
 )
 
 
@@ -82,10 +83,17 @@ def main():
     print(f"Training matches       : {len(training_matches):,}")
     print(f"Test matches           : {len(test_matches):,}")
 
-    # Fit parameters exclusively on 2010-2018.
-    parameters = fit_elo_parameters(training_matches)
+    # Select project Elo parameters and fit their training loss/calibration
+    # exclusively on 2010-2018.
+    parameters = get_project_elo_parameters(training_matches)
+    parameters["outcome_calibration"] = fit_outcome_calibration(
+        training_matches,
+        parameters["k_factor"],
+        parameters["home_bonus"],
+        parameters["draw_rate"]
+    )
 
-    print("\n========== TRAINING-FITTED PARAMETERS ==========\n")
+    print("\n========== SELECTED ELO PARAMETERS ==========\n")
     print(f"Base K-factor        : {parameters['k_factor']}")
     print(f"Home advantage       : {parameters['home_bonus']} Elo points")
     print(f"Training draw rate   : {parameters['draw_rate']:.4f}")

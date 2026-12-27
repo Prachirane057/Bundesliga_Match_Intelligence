@@ -27,6 +27,82 @@ def _matchday_scope(value):
     return int(value)
 
 
+def _pool_team_totals(frame):
+    if frame.empty:
+        return frame
+
+    pooled = frame.groupby(
+        ["team_id", "team", "short_name"], as_index=False
+    ).agg({
+        "played": "sum",
+        "won": "sum",
+        "drawn": "sum",
+        "lost": "sum",
+        "goals_for": "sum",
+        "goals_against": "sum",
+        "goal_difference": "sum",
+        "points": "sum",
+    })
+    pooled["league_shortcut"] = (
+        frame["league_shortcut"].iloc[0]
+        if frame["league_shortcut"].nunique() == 1 else "all"
+    )
+    pooled["season_start_year"] = (
+        frame["season_start_year"].iloc[0]
+        if frame["season_start_year"].nunique() == 1 else None
+    )
+    pooled = pooled.sort_values(
+        ["points", "goal_difference", "goals_for", "team"],
+        ascending=[False, False, False, True],
+    ).reset_index(drop=True)
+    pooled.insert(0, "position", range(1, len(pooled) + 1))
+    return pooled
+
+
+def _pool_simulation_rows(frame, group_columns):
+    if frame.empty:
+        return frame
+
+    records = []
+    total_scenarios = frame[
+        ["league_shortcut", "season_start_year"]
+    ].drop_duplicates().shape[0]
+    for _, group in frame.groupby(group_columns, dropna=False, sort=False):
+        record = group.iloc[0].to_dict()
+        weights = pd.to_numeric(group["n_sims"], errors="coerce").fillna(0)
+        for column in ("expected_points", "p_title", "p_top4", "p_relegation"):
+            values = pd.to_numeric(group[column], errors="coerce")
+            valid = values.notna() & weights.gt(0)
+            record[column] = (
+                (values[valid] * weights[valid]).sum() / weights[valid].sum()
+                if valid.any() else pd.NA
+            )
+        record["n_sims"] = int(weights.sum())
+        record["scenario_count"] = int(total_scenarios)
+        record["club_scenario_count"] = int(
+            group[["league_shortcut", "season_start_year"]]
+            .drop_duplicates()
+            .shape[0]
+        )
+        if "as_of_matchday" in frame.columns:
+            record["snapshot_round_count"] = int(
+                frame["as_of_matchday"].nunique()
+            )
+        records.append(record)
+
+    pooled = pd.DataFrame.from_records(records)
+    pooled["league_shortcut"] = (
+        frame["league_shortcut"].iloc[0]
+        if frame["league_shortcut"].nunique() == 1 else "all"
+    )
+    pooled["season_start_year"] = (
+        frame["season_start_year"].iloc[0]
+        if frame["season_start_year"].nunique() == 1 else None
+    )
+    pooled["scenario_label"] = pooled["team_name"]
+    return pooled
+
+
 def get_filter_options():
     combinations = read_query("""
         SELECT DISTINCT league_shortcut, season_start_year
@@ -43,6 +119,34 @@ def get_filter_options():
             int(row.season_start_year)
         )
     return options
+
+
+def get_club_options(league=None, season=None):
+    league = _scope(league)
+    season = _scope(season)
+    return read_query("""
+        WITH participating_teams AS (
+            SELECT home_team_id AS team_id
+            FROM fact_match
+            WHERE (:league IS NULL OR league_shortcut = :league)
+              AND (:season IS NULL OR season_start_year = :season)
+              AND is_finished = TRUE
+              AND home_goals_ft IS NOT NULL
+              AND away_goals_ft IS NOT NULL
+            UNION
+            SELECT away_team_id AS team_id
+            FROM fact_match
+            WHERE (:league IS NULL OR league_shortcut = :league)
+              AND (:season IS NULL OR season_start_year = :season)
+              AND is_finished = TRUE
+              AND home_goals_ft IS NOT NULL
+              AND away_goals_ft IS NOT NULL
+        )
+        SELECT t.team_id, t.team_name
+        FROM participating_teams p
+        JOIN dim_team t ON t.team_id = p.team_id
+        ORDER BY t.team_name
+    """, {"league": league, "season": season})
 
 
 def get_overview_metrics(league, season):
@@ -205,7 +309,7 @@ def get_team_performance(league, season, matchday=None):
     league = _scope(league)
     season = _scope(season)
     matchday = _matchday_scope(matchday)
-    return read_query("""
+    performance = read_query("""
         WITH team_match_results AS (
             SELECT
                 league_shortcut,
@@ -325,6 +429,47 @@ def get_team_performance(league, season, matchday=None):
             v.official_goals_for DESC,
             t.team_name
     """, {"league": league, "season": season, "matchday": matchday})
+    if (league is not None and season is not None) or performance.empty:
+        return performance
+
+    group_columns = ["team_id", "team_name"]
+    if "short_name" in performance.columns:
+        group_columns.append("short_name")
+    pooled = performance.groupby(group_columns, as_index=False).agg({
+        "played": "sum",
+        "wins": "sum",
+        "draws": "sum",
+        "losses": "sum",
+        "goals_for": "sum",
+        "goals_against": "sum",
+        "goal_difference": "sum",
+        "calculated_points": "sum",
+        "official_points": "sum",
+    })
+    pooled["league_shortcut"] = (
+        performance["league_shortcut"].iloc[0]
+        if performance["league_shortcut"].nunique() == 1
+        else "all"
+    )
+    pooled["season_start_year"] = (
+        performance["season_start_year"].iloc[0]
+        if performance["season_start_year"].nunique() == 1 else None
+    )
+    pooled["scope_label"] = (
+        "ALL SELECTED SEASONS" if season is None
+        else f"ALL SELECTED LEAGUES · {season}/{str(season + 1)[-2:]}"
+    )
+    pooled["official_points"] = pooled["calculated_points"]
+    pooled["goals_for_per_match"] = (
+        pooled["goals_for"] / pooled["played"].replace(0, pd.NA)
+    ).round(2)
+    pooled["goals_against_per_match"] = (
+        pooled["goals_against"] / pooled["played"].replace(0, pd.NA)
+    ).round(2)
+    return pooled.sort_values(
+        ["calculated_points", "goal_difference", "goals_for", "team_name"],
+        ascending=[False, False, False, True],
+    ).reset_index(drop=True)
 
 
 def get_team_home_away(league, season, team_id, matchday=None):
@@ -601,6 +746,8 @@ def get_match_goal_timeline(match_id):
 
 
 def get_elo_rankings(league, season):
+    league = _scope(league)
+    season = _scope(season)
     return read_query("""
         WITH season_ratings AS (
             SELECT
@@ -620,8 +767,8 @@ def get_elo_rankings(league, season):
                 ON e.match_id = f.match_id
             INNER JOIN dim_team t
                 ON e.team_id = t.team_id
-            WHERE f.league_shortcut = :league
-              AND f.season_start_year = :season
+            WHERE (:league IS NULL OR f.league_shortcut = :league)
+              AND (:season IS NULL OR f.season_start_year = :season)
               AND f.is_finished = TRUE
         ),
         latest_ratings AS (
@@ -642,7 +789,7 @@ def get_elo_rankings(league, season):
         ORDER BY elo_rating DESC, team_name
     """, {
         "league": league,
-        "season": season
+        "season": season,
     })
 
 
@@ -714,7 +861,7 @@ def get_simulation_snapshots(league, season):
 def get_season_simulation(league, season, matchday=None):
     league = _scope(league)
     season = _scope(season)
-    return read_query("""
+    simulations = read_query("""
         WITH selected_snapshots AS (
             SELECT
                 league_shortcut,
@@ -762,57 +909,131 @@ def get_season_simulation(league, season, matchday=None):
         "season": season,
         "matchday": matchday
     })
+    if league is None or season is None:
+        simulations = _pool_simulation_rows(simulations, ["team_id"])
+    return simulations
 
 
-def get_goal_overview(league, season, matchday=None):
+def get_goal_overview(league, season, matchday=None, team_id=None):
     league = _scope(league)
     season = _scope(season)
     matchday = _matchday_scope(matchday)
     return read_query("""
         WITH match_scope AS (
-            SELECT match_id, home_team_id, away_team_id
+            SELECT
+                match_id,
+                home_team_id,
+                away_team_id,
+                home_goals_ft,
+                away_goals_ft
             FROM fact_match
             WHERE (:league IS NULL OR league_shortcut = :league)
               AND (:season IS NULL OR season_start_year = :season)
               AND (:matchday IS NULL OR matchday <= :matchday)
+              AND (
+                  :team_id IS NULL
+                  OR home_team_id = :team_id
+                  OR away_team_id = :team_id
+              )
               AND is_finished = TRUE
+              AND home_goals_ft IS NOT NULL
+              AND away_goals_ft IS NOT NULL
         ),
         goal_scope AS (
             SELECT g.*, m.home_team_id, m.away_team_id
             FROM fact_goal g
             INNER JOIN match_scope m ON m.match_id = g.match_id
+        ),
+        match_stats AS (
+            SELECT
+                COUNT(*) AS matches,
+                COALESCE(SUM(home_goals_ft + away_goals_ft), 0)
+                    AS total_goals,
+                COALESCE(SUM(home_goals_ft), 0) AS home_goals,
+                COALESCE(SUM(away_goals_ft), 0) AS away_goals
+            FROM match_scope
+        ),
+        event_stats AS (
+            SELECT
+                COUNT(*) AS recorded_goal_events,
+                COUNT(*) FILTER (
+                    WHERE minute BETWEEN 1 AND 45
+                ) AS first_half_goals,
+                COUNT(*) FILTER (
+                    WHERE minute > 45
+                ) AS second_half_goals,
+                COUNT(*) FILTER (
+                    WHERE is_penalty = TRUE
+                ) AS penalty_goals,
+                COUNT(*) FILTER (
+                    WHERE is_own_goal = TRUE
+                ) AS own_goals,
+                COUNT(*) FILTER (
+                    WHERE is_overtime = TRUE
+                ) AS source_flagged_goals,
+                COUNT(*) FILTER (
+                    WHERE scoring_team_id = home_team_id
+                ) AS home_goal_events,
+                COUNT(*) FILTER (
+                    WHERE scoring_team_id = away_team_id
+                ) AS away_goal_events,
+                COUNT(*) FILTER (
+                    WHERE scoring_team_id IS NULL
+                       OR scoring_team_id NOT IN (
+                            home_team_id, away_team_id
+                       )
+                ) AS unassigned_goal_events
+            FROM goal_scope
+        ),
+        event_counts AS (
+            SELECT
+                m.match_id,
+                m.home_goals_ft + m.away_goals_ft AS scoreboard_goals,
+                COUNT(g.goal_id) AS recorded_goal_events
+            FROM match_scope m
+            LEFT JOIN fact_goal g ON g.match_id = m.match_id
+            GROUP BY
+                m.match_id,
+                m.home_goals_ft,
+                m.away_goals_ft
+        ),
+        event_quality AS (
+            SELECT COUNT(*) FILTER (
+                WHERE recorded_goal_events <> scoreboard_goals
+            ) AS event_mismatch_matches
+            FROM event_counts
         )
         SELECT
-            (SELECT COUNT(*) FROM match_scope) AS matches,
-            COUNT(*) AS total_goals,
+            m.matches,
+            m.total_goals,
             ROUND(
-                COUNT(*)::numeric /
-                NULLIF((SELECT COUNT(*) FROM match_scope), 0), 2
+                1.0 * m.total_goals /
+                NULLIF(m.matches, 0), 2
             ) AS goals_per_match,
-            COUNT(*) FILTER (
-                WHERE minute BETWEEN 1 AND 45
-            ) AS first_half_goals,
-            COUNT(*) FILTER (
-                WHERE minute > 45
-            ) AS second_half_goals,
-            COUNT(*) FILTER (WHERE is_penalty = TRUE) AS penalty_goals,
-            COUNT(*) FILTER (WHERE is_own_goal = TRUE) AS own_goals,
-            COUNT(*) FILTER (WHERE is_overtime = TRUE) AS source_flagged_goals,
-            COUNT(*) FILTER (
-                WHERE scoring_team_id = home_team_id
-            ) AS home_goals,
-            COUNT(*) FILTER (
-                WHERE scoring_team_id = away_team_id
-            ) AS away_goals
-        FROM goal_scope
+            e.recorded_goal_events,
+            e.first_half_goals,
+            e.second_half_goals,
+            e.penalty_goals,
+            e.own_goals,
+            e.source_flagged_goals,
+            m.home_goals,
+            m.away_goals,
+            e.home_goal_events,
+            e.away_goal_events,
+            e.unassigned_goal_events,
+            q.event_mismatch_matches
+        FROM match_stats m
+        CROSS JOIN event_stats e
+        CROSS JOIN event_quality q
     """, {
         "league": league,
         "season": season,
         "matchday": matchday,
+        "team_id": team_id,
     })
 
 
-def get_goal_timing(league, season, matchday=None):
+def get_goal_timing(league, season, matchday=None, team_id=None):
     league = _scope(league)
     season = _scope(season)
     matchday = _matchday_scope(matchday)
@@ -834,6 +1055,11 @@ def get_goal_timing(league, season, matchday=None):
         WHERE (:league IS NULL OR m.league_shortcut = :league)
           AND (:season IS NULL OR m.season_start_year = :season)
           AND (:matchday IS NULL OR m.matchday <= :matchday)
+          AND (
+              :team_id IS NULL
+              OR m.home_team_id = :team_id
+              OR m.away_team_id = :team_id
+          )
           AND m.is_finished = TRUE
         GROUP BY 1
         ORDER BY MIN(minute)
@@ -841,10 +1067,11 @@ def get_goal_timing(league, season, matchday=None):
         "league": league,
         "season": season,
         "matchday": matchday,
+        "team_id": team_id,
     })
 
 
-def get_top_scorers(league, season, matchday=None):
+def get_top_scorers(league, season, matchday=None, team_id=None):
     league = _scope(league)
     season = _scope(season)
     matchday = _matchday_scope(matchday)
@@ -862,6 +1089,11 @@ def get_top_scorers(league, season, matchday=None):
         WHERE (:league IS NULL OR m.league_shortcut = :league)
           AND (:season IS NULL OR m.season_start_year = :season)
           AND (:matchday IS NULL OR m.matchday <= :matchday)
+          AND (
+              :team_id IS NULL
+              OR m.home_team_id = :team_id
+              OR m.away_team_id = :team_id
+          )
           AND m.is_finished = TRUE
           AND g.scorer_name IS NOT NULL
           AND TRIM(g.scorer_name) <> ''
@@ -875,10 +1107,11 @@ def get_top_scorers(league, season, matchday=None):
         "league": league,
         "season": season,
         "matchday": matchday,
+        "team_id": team_id,
     })
 
 
-def get_team_goal_stats(league, season, matchday=None):
+def get_team_goal_stats(league, season, matchday=None, team_id=None):
     league = _scope(league)
     season = _scope(season)
     matchday = _matchday_scope(matchday)
@@ -917,16 +1150,18 @@ def get_team_goal_stats(league, season, matchday=None):
             ) AS scoring_rate
         FROM dim_team t
         INNER JOIN team_matches tm ON tm.team_id = t.team_id
+        WHERE (:team_id IS NULL OR t.team_id = :team_id)
         GROUP BY t.team_id, t.team_name
         ORDER BY goals_scored DESC, t.team_name
     """, {
         "league": league,
         "season": season,
         "matchday": matchday,
+        "team_id": team_id,
     })
 
 
-def get_goal_records(league, season, matchday=None):
+def get_goal_records(league, season, matchday=None, team_id=None):
     league = _scope(league)
     season = _scope(season)
     matchday = _matchday_scope(matchday)
@@ -954,12 +1189,18 @@ def get_goal_records(league, season, matchday=None):
         WHERE (:league IS NULL OR m.league_shortcut = :league)
           AND (:season IS NULL OR m.season_start_year = :season)
           AND (:matchday IS NULL OR m.matchday <= :matchday)
+          AND (
+              :team_id IS NULL
+              OR m.home_team_id = :team_id
+              OR m.away_team_id = :team_id
+          )
           AND m.is_finished = TRUE
         ORDER BY m.kickoff_utc DESC, g.minute DESC NULLS LAST, g.goal_id DESC
     """, {
         "league": league,
         "season": season,
         "matchday": matchday,
+        "team_id": team_id,
     })
 
 
@@ -982,9 +1223,11 @@ def get_dq_summary():
             COUNT(d.check_id) FILTER (WHERE d.passed = FALSE) AS failed,
             COUNT(d.check_id) FILTER (
                 WHERE d.severity ILIKE 'ERROR'
+                  AND d.passed = FALSE
             ) AS error_checks,
             COUNT(d.check_id) FILTER (
                 WHERE d.severity ILIKE 'WARN'
+                  AND d.passed = FALSE
             ) AS warning_checks,
             (SELECT COUNT(DISTINCT run_id) FROM dq_results) AS total_runs,
             MAX(d.checked_at) AS last_checked
@@ -1193,7 +1436,7 @@ def get_time_machine_standings(league, season, matchday):
     league = _scope(league)
     season = _scope(season)
     matchday = _matchday_scope(matchday)
-    return read_query("""
+    standings = read_query("""
         WITH team_results AS (
             SELECT
                 league_shortcut,
@@ -1296,6 +1539,7 @@ def get_time_machine_standings(league, season, matchday):
             ) AS position,
             s.league_shortcut,
             s.season_start_year,
+            s.team_id,
             s.team_name AS team,
             s.short_name,
             s.played,
@@ -1313,13 +1557,16 @@ def get_time_machine_standings(league, season, matchday):
         "season": season,
         "matchday": matchday,
     })
+    if league is None or season is None:
+        standings = _pool_team_totals(standings)
+    return standings
 
 
 def get_points_progression(league, season, matchday=None):
     league = _scope(league)
     season = _scope(season)
     matchday = _matchday_scope(matchday)
-    return read_query("""
+    progression = read_query("""
         WITH team_matchdays AS (
             SELECT
                 league_shortcut,
@@ -1400,9 +1647,33 @@ def get_points_progression(league, season, matchday=None):
         "season": season,
         "matchday": matchday,
     })
+    if (league is None or season is None) and not progression.empty:
+        pooled_league = (
+            progression["league_shortcut"].iloc[0]
+            if progression["league_shortcut"].nunique() == 1 else "all"
+        )
+        pooled_season = (
+            progression["season_start_year"].iloc[0]
+            if progression["season_start_year"].nunique() == 1 else None
+        )
+        progression = progression.groupby(
+            ["team_id", "team_name", "matchday"], as_index=False
+        ).agg({
+            "matchday_points": "sum",
+            "league_shortcut": "first",
+            "season_start_year": "first",
+        })
+        progression["cumulative_points"] = (
+            progression.sort_values(["team_id", "matchday"])
+            .groupby("team_id")["matchday_points"]
+            .cumsum()
+        )
+        progression["league_shortcut"] = pooled_league
+        progression["season_start_year"] = pooled_season
+    return progression
 
 
-def get_matchday_goal_totals(league, season, matchday=None):
+def get_matchday_goal_totals(league, season, matchday=None, team_id=None):
     league = _scope(league)
     season = _scope(season)
     matchday = _matchday_scope(matchday)
@@ -1415,6 +1686,11 @@ def get_matchday_goal_totals(league, season, matchday=None):
         WHERE (:league IS NULL OR league_shortcut = :league)
           AND (:season IS NULL OR season_start_year = :season)
           AND (:matchday IS NULL OR matchday <= :matchday)
+          AND (
+              :team_id IS NULL
+              OR home_team_id = :team_id
+              OR away_team_id = :team_id
+          )
           AND is_finished = TRUE
           AND home_goals_ft IS NOT NULL
           AND away_goals_ft IS NOT NULL
@@ -1424,6 +1700,7 @@ def get_matchday_goal_totals(league, season, matchday=None):
         "league": league,
         "season": season,
         "matchday": matchday,
+        "team_id": team_id,
     })
 
 
@@ -1736,7 +2013,9 @@ def get_longest_unbeaten_streak(
 # 03 MATCH PREDICTOR
 # ============================================================
 
-def get_league_goal_average(league=None, season=None, matchday=None):
+def get_league_goal_average(
+    league=None, season=None, matchday=None, team_id=None
+):
     league = _scope(league)
     season = _scope(season)
     matchday = _matchday_scope(matchday)
@@ -1752,10 +2031,16 @@ def get_league_goal_average(league=None, season=None, matchday=None):
           AND (:league IS NULL OR league_shortcut = :league)
           AND (:season IS NULL OR season_start_year = :season)
           AND (:matchday IS NULL OR matchday <= :matchday)
+          AND (
+              :team_id IS NULL
+              OR home_team_id = :team_id
+              OR away_team_id = :team_id
+          )
     """, {
         "league": league,
         "season": season,
         "matchday": matchday,
+        "team_id": team_id,
     }).iloc[0]
 
 
@@ -1815,7 +2100,7 @@ def get_simulation_trajectory(league, season, matchday=None):
     league = _scope(league)
     season = _scope(season)
     matchday = _matchday_scope(matchday)
-    return read_query("""
+    trajectory = read_query("""
         SELECT
             s.as_of_matchday,
             s.league_shortcut,
@@ -1849,20 +2134,37 @@ def get_simulation_trajectory(league, season, matchday=None):
         "season": season,
         "matchday": matchday,
     })
+    if league is None or season is None:
+        trajectory = _pool_simulation_rows(
+            trajectory, ["team_id", "as_of_matchday"]
+        )
+        trajectory["team_label"] = trajectory["team_name"]
+    return trajectory
 
 
 # ============================================================
 # 05 HOME ADVANTAGE LAB
 # ============================================================
 
-def get_home_advantage_by_season(league, season=None, matchday=None):
+def get_home_advantage_by_season(
+    league, season=None, matchday=None, team_id=None
+):
     league = _scope(league)
     season = _scope(season)
     matchday = _matchday_scope(matchday)
-    return read_query("""
+    data = read_query("""
         SELECT
             season_start_year,
             COUNT(*) AS matches,
+            COUNT(*) FILTER (
+                WHERE home_goals_ft > away_goals_ft
+            ) AS home_wins,
+            COUNT(*) FILTER (
+                WHERE home_goals_ft = away_goals_ft
+            ) AS draws,
+            COUNT(*) FILTER (
+                WHERE home_goals_ft < away_goals_ft
+            ) AS away_wins,
             ROUND(
                 100.0 * COUNT(*) FILTER (
                     WHERE home_goals_ft > away_goals_ft
@@ -1881,12 +2183,21 @@ def get_home_advantage_by_season(league, season=None, matchday=None):
             COUNT(*) FILTER (
                 WHERE attendance = 0 OR attendance IS NULL
             ) AS empty_or_null_attendance,
+            COUNT(*) FILTER (WHERE attendance > 0)
+                AS reported_attendance_matches,
+            SUM(attendance) FILTER (WHERE attendance > 0)
+                AS reported_attendance_total,
             ROUND(AVG(attendance) FILTER (WHERE attendance > 0), 0)
                 AS avg_attendance
         FROM fact_match
         WHERE (:league IS NULL OR league_shortcut = :league)
           AND (:season IS NULL OR season_start_year = :season)
           AND (:matchday IS NULL OR matchday <= :matchday)
+          AND (
+              :team_id IS NULL
+              OR home_team_id = :team_id
+              OR away_team_id = :team_id
+          )
           AND is_finished = TRUE
           AND home_goals_ft IS NOT NULL
           AND away_goals_ft IS NOT NULL
@@ -1896,10 +2207,42 @@ def get_home_advantage_by_season(league, season=None, matchday=None):
         "league": league,
         "season": season,
         "matchday": matchday,
+        "team_id": team_id,
     })
+    if (league is not None and season is not None) or data.empty:
+        return data
+
+    matches = int(data["matches"].sum())
+    attendance_matches = int(data["reported_attendance_matches"].sum())
+    pooled = {
+        "season_start_year": (
+            data["season_start_year"].iloc[0]
+            if data["season_start_year"].nunique() == 1 else None
+        ),
+        "matches": matches,
+        "home_win_pct": 100 * data["home_wins"].sum() / matches if matches else 0,
+        "draw_pct": 100 * data["draws"].sum() / matches if matches else 0,
+        "away_win_pct": 100 * data["away_wins"].sum() / matches if matches else 0,
+        "home_wins": int(data["home_wins"].sum()),
+        "draws": int(data["draws"].sum()),
+        "away_wins": int(data["away_wins"].sum()),
+        "empty_or_null_attendance": int(
+            data["empty_or_null_attendance"].sum()
+        ),
+        "reported_attendance_matches": attendance_matches,
+        "reported_attendance_total": int(
+            data["reported_attendance_total"].fillna(0).sum()
+        ),
+        "avg_attendance": (
+            data["reported_attendance_total"].fillna(0).sum()
+            / attendance_matches
+            if attendance_matches else pd.NA
+        ),
+    }
+    return pd.DataFrame([pooled])
 
 
-def get_covid_home_advantage_comparison(league, matchday=None):
+def get_covid_home_advantage_comparison(league, matchday=None, team_id=None):
     league = _scope(league)
     matchday = _matchday_scope(matchday)
     return read_query("""
@@ -1912,6 +2255,11 @@ def get_covid_home_advantage_comparison(league, matchday=None):
             FROM fact_match
             WHERE (:league IS NULL OR league_shortcut = :league)
               AND (:matchday IS NULL OR matchday <= :matchday)
+              AND (
+                  :team_id IS NULL
+                  OR home_team_id = :team_id
+                  OR away_team_id = :team_id
+              )
               AND is_finished = TRUE
               AND home_goals_ft IS NOT NULL
               AND away_goals_ft IS NOT NULL
@@ -1986,14 +2334,18 @@ def get_covid_home_advantage_comparison(league, matchday=None):
         SELECT *
         FROM periods
         ORDER BY sort_order, segment
-    """, {"league": league, "matchday": matchday})
+    """, {
+        "league": league,
+        "matchday": matchday,
+        "team_id": team_id,
+    })
 
 
 # ============================================================
 # 06 MODEL REPORT CARD
 # ============================================================
 
-def get_model_metrics(league=None, season=None, matchday=None):
+def get_model_metrics(league=None, season=None, matchday=None, team_id=None):
     league = _scope(league)
     season = _scope(season)
     matchday = _matchday_scope(matchday)
@@ -2026,6 +2378,11 @@ def get_model_metrics(league=None, season=None, matchday=None):
             WHERE (:league IS NULL OR e.league_shortcut = :league)
               AND (:season IS NULL OR e.season_start_year = :season)
               AND (:matchday IS NULL OR f.matchday <= :matchday)
+              AND (
+                  :team_id IS NULL
+                  OR f.home_team_id = :team_id
+                  OR f.away_team_id = :team_id
+              )
 
             UNION ALL
 
@@ -2059,6 +2416,11 @@ def get_model_metrics(league=None, season=None, matchday=None):
             WHERE (:league IS NULL OR e.league_shortcut = :league)
               AND (:season IS NULL OR e.season_start_year = :season)
               AND (:matchday IS NULL OR f.matchday <= :matchday)
+              AND (
+                  :team_id IS NULL
+                  OR f.home_team_id = :team_id
+                  OR f.away_team_id = :team_id
+              )
         )
         SELECT
             model,
@@ -2073,11 +2435,13 @@ def get_model_metrics(league=None, season=None, matchday=None):
         "league": league,
         "season": season,
         "matchday": matchday,
+        "team_id": team_id,
     })
 
 
 def get_model_calibration(
-    model=None, outcome_class=None, league=None, season=None, matchday=None
+    model=None, outcome_class=None, league=None, season=None, matchday=None,
+    team_id=None,
 ):
     league = _scope(league)
     season = _scope(season)
@@ -2116,6 +2480,11 @@ def get_model_calibration(
             WHERE (:league IS NULL OR e.league_shortcut = :league)
               AND (:season IS NULL OR e.season_start_year = :season)
               AND (:matchday IS NULL OR f.matchday <= :matchday)
+              AND (
+                  :team_id IS NULL
+                  OR f.home_team_id = :team_id
+                  OR f.away_team_id = :team_id
+              )
         ),
         binned AS (
             SELECT
@@ -2148,10 +2517,13 @@ def get_model_calibration(
         "league": league,
         "season": season,
         "matchday": matchday,
+        "team_id": team_id,
     })
 
 
-def get_model_prediction_buckets(league=None, season=None, matchday=None):
+def get_model_prediction_buckets(
+    league=None, season=None, matchday=None, team_id=None
+):
     league = _scope(league)
     season = _scope(season)
     matchday = _matchday_scope(matchday)
@@ -2192,6 +2564,11 @@ def get_model_prediction_buckets(league=None, season=None, matchday=None):
             WHERE (:league IS NULL OR e.league_shortcut = :league)
               AND (:season IS NULL OR e.season_start_year = :season)
               AND (:matchday IS NULL OR f.matchday <= :matchday)
+              AND (
+                  :team_id IS NULL
+                  OR f.home_team_id = :team_id
+                  OR f.away_team_id = :team_id
+              )
         ),
         binned AS (
             SELECT
@@ -2221,6 +2598,7 @@ def get_model_prediction_buckets(league=None, season=None, matchday=None):
         "league": league,
         "season": season,
         "matchday": matchday,
+        "team_id": team_id,
     })
 
 

@@ -186,7 +186,7 @@ def fetch_dataset(league, season, output_root, overwrite=False,
             f"getmatchdata/{league}/{season}"
         )
 
-        time.sleep(0.5)
+        time.sleep(1)
 
         standings_data = fetch_json(
             session,
@@ -261,6 +261,11 @@ def main():
 
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument("--skip-existing", action="store_true")
+    parser.add_argument(
+        "--incremental",
+        action="store_true",
+        help="Fetch only unfinished seasons or seasons with changed API match updates.",
+    )
 
     args = parser.parse_args()
 
@@ -285,6 +290,54 @@ def main():
 
         datasets = [(args.league, args.season)]
 
+    if args.incremental:
+        incremental_datasets = []
+        output_root = Path(args.output_root)
+        session = create_session()
+        try:
+            for league, season in datasets:
+                match_path = output_root / "matches" / f"{league}_{season}.json"
+                if not match_path.exists():
+                    incremental_datasets.append((league, season))
+                    continue
+
+                try:
+                    cached = json.loads(match_path.read_text(encoding="utf-8"))
+                except Exception:
+                    incremental_datasets.append((league, season))
+                    continue
+
+                if not cached:
+                    incremental_datasets.append((league, season))
+                    continue
+
+                season_finished = (
+                    len(cached) == 306
+                    and all(bool(match.get("matchIsFinished")) for match in cached)
+                )
+                if season_finished:
+                    continue
+
+                live = fetch_json(session, f"getmatchdata/{league}/{season}")
+                live = normalize_response(live, "Incremental match response")
+                time.sleep(1)
+
+                def updates(records):
+                    return sorted({
+                        str(record.get("lastUpdateDateTime") or "")
+                        for record in records
+                    })
+
+                if updates(cached) != updates(live):
+                    incremental_datasets.append((league, season))
+        finally:
+            session.close()
+
+        datasets = incremental_datasets
+        print(
+            f"INCREMENTAL EXTRACTION: {len(datasets)} dataset(s) require refresh."
+        )
+
     results = {"SUCCESS": 0, "SKIPPED": 0, "FAILED": 0}
 
     for index, (league, season) in enumerate(datasets):
@@ -293,7 +346,7 @@ def main():
                 league=league,
                 season=season,
                 output_root=args.output_root,
-                overwrite=args.overwrite,
+                overwrite=args.overwrite or args.incremental,
                 skip_existing=args.skip_existing
             )
 

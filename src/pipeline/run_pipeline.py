@@ -41,19 +41,24 @@ def execute_command(command):
 
 
 @task(name="Extract OpenLigaDB data", retries=3)
-def extract_task():
+def extract_task(mode: str):
     logger = get_run_logger()
     logger.info("Starting OpenLigaDB extraction.")
 
-    execute_command([
+    command = [
         sys.executable,
         "-m",
         "src.extract.fetch_openligadb",
         "--all",
-        "--skip-existing",
         "--output-root",
         str(RAW_DATA_DIR)
-    ])
+    ]
+    if mode == "full":
+        command.append("--overwrite")
+    else:
+        command.append("--incremental")
+
+    execute_command(command)
 
     logger.info("OpenLigaDB extraction completed.")
     return "SUCCESS"
@@ -92,22 +97,54 @@ def load_task(mode: str):
 
 
 @task(name="Run data quality checks", retries=3)
-def data_quality_task():
+def data_quality_task(phase="full"):
     logger = get_run_logger()
-    logger.info("Starting database quality checks.")
+    logger.info("Starting %s data quality checks.", phase)
 
     execute_command([
         sys.executable,
         "-m",
-        "src.quality.run_dq_checks"
+        "src.quality.run_dq_checks",
+        "--phase",
+        phase
     ])
 
-    logger.info("All blocking data quality checks passed.")
+    logger.info("%s data quality checks passed.", phase.title())
+    return "SUCCESS"
+
+
+@task(name="Build Elo ratings", retries=3)
+def elo_task():
+    execute_command([sys.executable, "-m", "src.models.run_elo"])
+    return "SUCCESS"
+
+
+@task(name="Evaluate Elo model", retries=3)
+def evaluate_elo_task():
+    execute_command([sys.executable, "-m", "src.models.evaluate_elo"])
+    return "SUCCESS"
+
+
+@task(name="Load Elo evaluation", retries=3)
+def load_model_evaluation_task():
+    execute_command([sys.executable, "-m", "src.load.load_model_eval"])
+    return "SUCCESS"
+
+
+@task(name="Run season simulations", retries=3)
+def simulation_task():
+    execute_command([sys.executable, "-m", "src.models.run_simulation"])
+    return "SUCCESS"
+
+
+@task(name="Refresh SQL analytics", retries=3)
+def analytics_task():
+    execute_command([sys.executable, "-m", "src.analytics.run_sql_analysis"])
     return "SUCCESS"
 
 
 @flow(name="Bundesliga Match Intelligence ETL")
-def bundesliga_etl_flow(mode: str = "incremental"):
+def bundesliga_etl_flow(mode: str = "incremental", from_raw: bool = False):
     logger = get_run_logger()
 
     logger.info("Bundesliga ETL pipeline started.")
@@ -116,9 +153,13 @@ def bundesliga_etl_flow(mode: str = "incremental"):
     if mode not in ("full", "incremental"):
         raise ValueError("Mode must be full or incremental.")
 
-    extraction_status = extract_task()
+    if from_raw:
+        extraction_status = "SKIPPED_FROM_RAW"
+        logger.info("API extraction skipped; rebuilding/refreshing from raw files.")
+    else:
+        extraction_status = extract_task(mode)
 
-    if extraction_status != "SUCCESS":
+    if extraction_status not in ("SUCCESS", "SKIPPED_FROM_RAW"):
         raise RuntimeError("Extraction failed.")
 
     transform_status = transform_task()
@@ -131,10 +172,18 @@ def bundesliga_etl_flow(mode: str = "incremental"):
     if load_status != "SUCCESS":
         raise RuntimeError("PostgreSQL loading failed.")
 
-    dq_status = data_quality_task()
+    core_dq_status = data_quality_task("core")
 
-    if dq_status != "SUCCESS":
-        raise RuntimeError("Data quality checks failed.")
+    if core_dq_status != "SUCCESS":
+        raise RuntimeError("Core data quality checks failed.")
+
+    elo_status = elo_task()
+    evaluation_status = evaluate_elo_task()
+    model_load_status = load_model_evaluation_task()
+    simulation_status = simulation_task()
+    analytics_status = analytics_task()
+
+    dq_status = data_quality_task("full")
 
     logger.info("BUNDESLIGA ETL PIPELINE COMPLETED SUCCESSFULLY.")
 
@@ -144,6 +193,12 @@ def bundesliga_etl_flow(mode: str = "incremental"):
         "extraction": extraction_status,
         "transformation": transform_status,
         "loading": load_status,
+        "core_data_quality": core_dq_status,
+        "elo": elo_status,
+        "model_evaluation": evaluation_status,
+        "model_evaluation_load": model_load_status,
+        "simulations": simulation_status,
+        "analytics": analytics_status,
         "data_quality": dq_status
     }
 
@@ -158,10 +213,15 @@ def main():
         choices=["full", "incremental"],
         default="incremental"
     )
+    parser.add_argument(
+        "--from-raw",
+        action="store_true",
+        help="Skip API extraction and rebuild transformed data from existing raw files.",
+    )
 
     args = parser.parse_args()
 
-    bundesliga_etl_flow(mode=args.mode)
+    bundesliga_etl_flow(mode=args.mode, from_raw=args.from_raw)
 
 
 if __name__ == "__main__":

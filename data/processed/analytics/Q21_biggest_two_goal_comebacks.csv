@@ -1,0 +1,104 @@
+match_id,league_shortcut,season_start_year,matchday,team_id,team_name,largest_deficit,team_final_goals,opponent_final_goals
+10011,bl1,2010,2,81,1. FSV Mainz 05,3,4,3
+10173,bl1,2010,20,7,Borussia Dortmund,3,3,0
+45565,bl1,2017,15,112,SC Freiburg,3,4,3
+45961,bl2,2017,24,181,Jahn Regensburg,3,4,3
+67019,bl2,2023,10,185,Fortuna Düsseldorf,3,4,3
+72171,bl2,2024,6,118,SV Darmstadt 98,3,5,3
+72253,bl1,2024,5,134,SV Werder Bremen,3,4,3
+77528,bl1,2025,31,40,FC Bayern München,3,4,3
+10064,bl1,2010,8,6,Bayer 04 Leverkusen,2,3,2
+10182,bl1,2010,21,16,VfB Stuttgart,2,3,2
+10183,bl1,2010,21,65,1. FC Köln,2,3,2
+14030,bl1,2011,3,9,FC Schalke 04,2,4,2
+14109,bl1,2011,12,134,SV Werder Bremen,2,3,2
+14314,bl1,2011,34,16,VfB Stuttgart,2,3,2
+14317,bl2,2011,1,91,Eintracht Frankfurt,2,3,2
+14370,bl2,2011,7,98,FC St. Pauli,2,4,2
+14400,bl2,2011,10,129,VfL Bochum,2,5,3
+19469,bl2,2012,10,65,1. FC Köln,2,3,2
+19471,bl2,2012,11,98,FC St. Pauli,2,3,2
+19563,bl2,2012,19,107,MSV Duisburg,2,4,2
+19643,bl2,2012,28,177,Dynamo Dresden,2,3,2
+19778,bl1,2012,9,87,Borussia Mönchengladbach,2,3,2
+19795,bl1,2012,11,55,Hannover 96,2,4,2
+20243,bl1,2012,34,40,FC Bayern München,2,4,3
+24084,bl1,2013,25,81,1. FSV Mainz 05,2,4,2
+24112,bl1,2013,28,7,Borussia Dortmund,2,3,2
+24194,bl2,2013,6,80,1. FC Union Berlin,2,3,2
+24195,bl2,2013,6,129,VfL Bochum,2,4,2
+27834,bl2,2014,1,76,1. FC Kaiserslautern,2,3,2
+33345,bl1,2015,10,6,Bayer 04 Leverkusen,2,4,3
+33725,bl1,2015,30,65,1. FC Köln,2,3,2
+33747,bl1,2015,31,6,Bayer 04 Leverkusen,2,3,2
+34011,bl2,2015,12,172,FSV Frankfurt,2,3,2
+34049,bl2,2015,16,76,1. FC Kaiserslautern,2,4,2
+34178,bl2,2015,31,79,1. FC Nürnberg,2,6,2
+39804,bl1,2016,18,87,Borussia Mönchengladbach,2,3,2
+39817,bl1,2016,19,95,FC Augsburg,2,3,2
+39943,bl1,2016,33,40,FC Bayern München,2,5,4
+39944,bl1,2016,33,81,1. FSV Mainz 05,2,4,2
+40310,bl2,2016,11,177,Dynamo Dresden,2,3,2
+40722,bl2,2016,31,129,VfL Bochum,2,4,2
+40723,bl2,2016,31,16,VfB Stuttgart,2,3,2
+45480,bl1,2017,5,175,TSG Hoffenheim,2,3,2
+45597,bl1,2017,18,55,Hannover 96,2,3,2
+45608,bl1,2017,20,40,FC Bayern München,2,5,2
+45922,bl2,2017,20,181,Jahn Regensburg,2,3,2
+45983,bl2,2017,27,129,VfL Bochum,2,3,2
+46032,bl2,2017,32,83,DSC Arminia Bielefeld,2,3,2
+46048,bl2,2017,34,185,Fortuna Düsseldorf,2,3,2
+51167,bl1,2018,6,7,Borussia Dortmund,2,4,2
+51423,bl1,2018,34,81,1. FSV Mainz 05,2,4,2
+51569,bl2,2018,10,115,SpVgg Greuther Fürth,2,3,2
+51654,bl2,2018,19,83,DSC Arminia Bielefeld,2,4,3
+51683,bl2,2018,22,31,SC Paderborn 07,2,3,2
+51711,bl2,2018,26,118,SV Darmstadt 98,2,3,2
+55416,bl1,2019,16,65,1. FC Köln,2,4,2
+55436,bl1,2019,18,7,Borussia Dortmund,2,5,3
+55826,bl2,2019,28,16,VfB Stuttgart,2,3,2
+58698,bl1,2020,14,40,FC Bayern München,2,5,2
+58709,bl1,2020,15,87,Borussia Mönchengladbach,2,3,2
+58782,bl1,2020,23,1635,RB Leipzig,2,3,2
+58788,bl1,2020,24,40,FC Bayern München,2,4,2
+58846,bl1,2020,30,175,TSG Hoffenheim,2,3,2
+58863,bl1,2020,32,175,TSG Hoffenheim,2,4,2
+59376,bl2,2020,9,199,1. FC Heidenheim 1846,2,3,2
+59447,bl2,2020,17,100,Hamburger SV,2,4,2
+59505,bl2,2020,32,31,SC Paderborn 07,2,8,3
+59509,bl2,2020,21,105,Karlsruher SC,2,3,2
+60973,bl1,2021,15,91,Eintracht Frankfurt,2,5,2
+61001,bl1,2021,18,7,Borussia Dortmund,2,3,2
+61068,bl1,2021,25,16,VfB Stuttgart,2,3,2
+61102,bl1,2021,29,65,1. FC Köln,2,3,2
+61753,bl2,2021,20,134,SV Werder Bremen,2,4,3
+61799,bl2,2021,25,118,SV Darmstadt 98,2,3,2
+61867,bl2,2021,32,104,Holstein Kiel,2,3,2
+61876,bl2,2021,33,9,FC Schalke 04,2,3,2
+63599,bl2,2022,34,199,1. FC Heidenheim 1846,2,3,2
+63726,bl2,2022,20,31,SC Paderborn 07,2,4,3
+63877,bl1,2022,2,175,TSG Hoffenheim,2,3,2
+63885,bl1,2022,3,134,SV Werder Bremen,2,3,2
+66646,bl1,2023,2,175,TSG Hoffenheim,2,3,2
+66700,bl1,2023,8,95,FC Augsburg,2,5,2
+66729,bl1,2023,12,7,Borussia Dortmund,2,4,2
+66882,bl1,2023,28,199,1. FC Heidenheim 1846,2,3,2
+66924,bl1,2023,33,65,1. FC Köln,2,3,2
+66933,bl1,2023,34,175,TSG Hoffenheim,2,4,2
+66982,bl2,2023,6,9,FC Schalke 04,2,4,3
+67087,bl2,2023,17,185,Fortuna Düsseldorf,2,3,2
+67215,bl2,2023,31,115,SpVgg Greuther Fürth,2,5,3
+72126,bl2,2024,1,105,Karlsruher SC,2,3,2
+72223,bl1,2024,2,1635,RB Leipzig,2,3,2
+72252,bl1,2024,5,7,Borussia Dortmund,2,4,2
+72304,bl1,2024,11,6,Bayer 04 Leverkusen,2,5,2
+72323,bl1,2024,13,16,VfB Stuttgart,2,3,2
+72431,bl1,2024,25,129,VfL Bochum,2,3,2
+72439,bl1,2024,26,6,Bayer 04 Leverkusen,2,4,3
+72586,bl2,2024,18,78,1. FC Magdeburg,2,5,2
+72594,bl2,2024,19,185,Fortuna Düsseldorf,2,3,2
+77346,bl1,2025,11,40,FC Bayern München,2,6,2
+77492,bl1,2025,27,7,Borussia Dortmund,2,3,2
+77500,bl1,2025,28,6,Bayer 04 Leverkusen,2,6,3
+77502,bl1,2025,28,40,FC Bayern München,2,3,2
+78218,bl2,2025,31,9,FC Schalke 04,2,3,2

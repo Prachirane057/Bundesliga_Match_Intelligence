@@ -1,0 +1,3 @@
+model,matches,log_loss,brier_score,accuracy
+elo,2142,0.998569,0.596402,0.513072
+baseline,2142,1.074916,0.650624,0.432306

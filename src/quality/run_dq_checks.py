@@ -1,4 +1,6 @@
-﻿from sqlalchemy import text
+﻿import argparse
+
+from sqlalchemy import text
 
 from src.db import engine
 from src.quality.goal_placeholders import empty_goal_placeholder_sql
@@ -44,6 +46,36 @@ DQ_CHECKS = [
               AND (
                   home_goals_ft IS NULL
                   OR away_goals_ft IS NULL
+              )
+        """
+    },
+    {
+        "name": "negative_match_scores",
+        "table": "fact_match",
+        "severity": "ERROR",
+        "sql": """
+            SELECT COUNT(*)
+            FROM fact_match
+            WHERE home_goals_ft < 0 OR away_goals_ft < 0
+        """
+    },
+    {
+        "name": "invalid_match_kickoff_season_window",
+        "table": "fact_match",
+        "severity": "WARN",
+        "sql": """
+            SELECT COUNT(*)
+            FROM fact_match
+            WHERE kickoff_utc IS NOT NULL
+              AND (
+                  kickoff_utc < (
+                      make_date(season_start_year, 7, 1)::timestamp
+                      AT TIME ZONE 'UTC'
+                  )
+                  OR kickoff_utc >= (
+                      make_date(season_start_year + 1, 7, 1)::timestamp
+                      AT TIME ZONE 'UTC'
+                  )
               )
         """
     },
@@ -103,6 +135,28 @@ DQ_CHECKS = [
         """
     },
     {
+        "name": "goal_event_scoreboard_mismatches",
+        "table": "fact_goal",
+        "severity": "WARN",
+        "sql": """
+            SELECT COUNT(*)
+            FROM (
+                SELECT m.match_id
+                FROM fact_match m
+                LEFT JOIN fact_goal g ON g.match_id = m.match_id
+                WHERE m.is_finished = TRUE
+                  AND m.home_goals_ft IS NOT NULL
+                  AND m.away_goals_ft IS NOT NULL
+                GROUP BY
+                    m.match_id,
+                    m.home_goals_ft,
+                    m.away_goals_ft
+                HAVING COUNT(g.goal_id) <>
+                    m.home_goals_ft + m.away_goals_ft
+            ) mismatches
+        """
+    },
+    {
         "name": "invalid_goal_minutes",
         "table": "fact_goal",
         "severity": "WARN",
@@ -144,6 +198,16 @@ DQ_CHECKS = [
         """
     },
     {
+        "name": "standings_points_mismatches",
+        "table": "table_validation",
+        "severity": "WARN",
+        "sql": """
+            SELECT COUNT(*)
+            FROM table_validation
+            WHERE points_diff <> 0
+        """
+    },
+    {
         "name": "exactly_two_elo_records_per_match",
         "table": "elo_rating",
         "severity": "ERROR",
@@ -182,6 +246,19 @@ DQ_CHECKS = [
                         SUM(rating_after - rating_before)
                     ) > 0.0001
             ) x
+        """
+    },
+    {
+        "name": "elo_rating_bounds",
+        "table": "elo_rating",
+        "severity": "ERROR",
+        "sql": """
+            SELECT COUNT(*)
+            FROM elo_rating
+            WHERE rating_before IS NULL
+               OR rating_after IS NULL
+               OR rating_before NOT BETWEEN 1000 AND 2200
+               OR rating_after NOT BETWEEN 1000 AND 2200
         """
     },
     {
@@ -233,6 +310,77 @@ DQ_CHECKS = [
                     OR MAX(n_sims) <> 10000
             ) x
         """
+    },
+    {
+        "name": "simulation_probability_bounds",
+        "table": "sim_results",
+        "severity": "ERROR",
+        "sql": """
+            SELECT COUNT(*)
+            FROM sim_results
+            WHERE p_title NOT BETWEEN 0 AND 1
+               OR p_top4 NOT BETWEEN 0 AND 1
+               OR p_relegation NOT BETWEEN 0 AND 1
+               OR n_sims <> 10000
+        """
+    },
+    {
+        "name": "complete_season_match_count",
+        "table": "fact_match",
+        "severity": "ERROR",
+        "sql": """
+            SELECT COUNT(*)
+            FROM (
+                SELECT league_shortcut, season_start_year
+                FROM fact_match
+                WHERE season_start_year < EXTRACT(YEAR FROM CURRENT_DATE)
+                GROUP BY league_shortcut, season_start_year
+                HAVING COUNT(*) <> 306
+                    OR COUNT(*) FILTER (
+                        WHERE is_finished = TRUE
+                          AND home_goals_ft IS NOT NULL
+                          AND away_goals_ft IS NOT NULL
+                    ) <> 306
+            ) incomplete_seasons
+        """
+    },
+    {
+        "name": "complete_season_team_match_count",
+        "table": "fact_match",
+        "severity": "ERROR",
+        "sql": """
+            SELECT COUNT(*)
+            FROM (
+                SELECT
+                    league_shortcut,
+                    season_start_year,
+                    team_id,
+                    COUNT(*) AS played
+                FROM (
+                    SELECT
+                        league_shortcut,
+                        season_start_year,
+                        home_team_id AS team_id
+                    FROM fact_match
+                    WHERE season_start_year < EXTRACT(YEAR FROM CURRENT_DATE)
+                      AND is_finished = TRUE
+                      AND home_goals_ft IS NOT NULL
+                      AND away_goals_ft IS NOT NULL
+                    UNION ALL
+                    SELECT
+                        league_shortcut,
+                        season_start_year,
+                        away_team_id AS team_id
+                    FROM fact_match
+                    WHERE season_start_year < EXTRACT(YEAR FROM CURRENT_DATE)
+                      AND is_finished = TRUE
+                      AND home_goals_ft IS NOT NULL
+                      AND away_goals_ft IS NOT NULL
+                ) team_matches
+                GROUP BY league_shortcut, season_start_year, team_id
+                HAVING COUNT(*) <> 34
+            ) invalid_team_seasons
+        """
     }
 ]
 
@@ -270,8 +418,18 @@ def finish_run(run_id, status, rows_loaded, error_message=None):
         })
 
 
-def main():
+def main(phase="full"):
     print("\n========== DATA QUALITY CHECKS ==========\n")
+
+    if phase not in ("core", "full"):
+        raise ValueError("Phase must be core or full.")
+
+    checks = DQ_CHECKS
+    if phase == "core":
+        checks = [
+            check for check in DQ_CHECKS
+            if check["table"] not in {"elo_rating", "sim_results"}
+        ]
 
     run_id = create_run()
     print(f"DQ Run ID: {run_id}\n")
@@ -280,7 +438,7 @@ def main():
 
     try:
         with engine.begin() as connection:
-            for check in DQ_CHECKS:
+            for check in checks:
                 failed_rows = connection.execute(
                     text(check["sql"])
                 ).scalar_one()
@@ -385,4 +543,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Run database quality checks.")
+    parser.add_argument("--phase", choices=("core", "full"), default="full")
+    main(parser.parse_args().phase)

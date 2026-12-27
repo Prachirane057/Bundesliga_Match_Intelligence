@@ -21,6 +21,7 @@ from sqlalchemy import text
 from src.db import engine
 from queries import (
     get_filter_options,
+    get_club_options,
     get_overview_metrics,
     get_season_trend,
     get_standings,
@@ -69,7 +70,7 @@ from queries import (
     get_model_evaluation_scope,
 )
 
-ELO_HOME_BONUS = 80.0
+ELO_HOME_BONUS = 60.0
 ELO_DRAW_RATE = 0.26379811183732754
 
 st.set_page_config(
@@ -299,6 +300,11 @@ def cached_filter_options():
 
 
 @st.cache_data(ttl=300, show_spinner=False)
+def cached_club_options(league, season):
+    return get_club_options(league, season)
+
+
+@st.cache_data(ttl=300, show_spinner=False)
 def cached_metrics(league, season):
     return get_overview_metrics(league, season)
 
@@ -339,8 +345,10 @@ def cached_points_progression(league, season, matchday=None):
 
 
 @st.cache_data(ttl=300, show_spinner=False)
-def cached_matchday_goal_totals(league, season, matchday=None):
-    return get_matchday_goal_totals(league, season, matchday)
+def cached_matchday_goal_totals(
+    league, season, matchday=None, team_id=None
+):
+    return get_matchday_goal_totals(league, season, matchday, team_id)
 
 
 @st.cache_data(ttl=300, show_spinner=False)
@@ -378,8 +386,10 @@ def cached_longest_unbeaten_streak(
 
 
 @st.cache_data(ttl=300, show_spinner=False)
-def cached_league_goal_average(league, season=None, matchday=None):
-    return get_league_goal_average(league, season, matchday)
+def cached_league_goal_average(
+    league, season=None, matchday=None, team_id=None
+):
+    return get_league_goal_average(league, season, matchday, team_id)
 
 
 @st.cache_data(ttl=300, show_spinner=False)
@@ -398,30 +408,40 @@ def cached_simulation_trajectory(league, season, matchday=None):
 
 
 @st.cache_data(ttl=300, show_spinner=False)
-def cached_home_advantage_seasons(league, season=None, matchday=None):
-    return get_home_advantage_by_season(league, season, matchday)
-
-
-@st.cache_data(ttl=300, show_spinner=False)
-def cached_covid_comparison(league, matchday=None):
-    return get_covid_home_advantage_comparison(league, matchday)
-
-
-@st.cache_data(ttl=300, show_spinner=False)
-def cached_model_metrics(league=None, season=None, matchday=None):
-    return get_model_metrics(league, season, matchday)
-
-
-@st.cache_data(ttl=300, show_spinner=False)
-def cached_model_calibration(league=None, season=None, matchday=None):
-    return get_model_calibration(
-        league=league, season=season, matchday=matchday
+def cached_home_advantage_seasons(
+    league, season=None, matchday=None, team_id=None
+):
+    return get_home_advantage_by_season(
+        league, season, matchday, team_id
     )
 
 
 @st.cache_data(ttl=300, show_spinner=False)
-def cached_model_prediction_buckets(league=None, season=None, matchday=None):
-    return get_model_prediction_buckets(league, season, matchday)
+def cached_covid_comparison(league, matchday=None, team_id=None):
+    return get_covid_home_advantage_comparison(
+        league, matchday, team_id
+    )
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_model_metrics(league=None, season=None, matchday=None, team_id=None):
+    return get_model_metrics(league, season, matchday, team_id)
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_model_calibration(
+    league=None, season=None, matchday=None, team_id=None
+):
+    return get_model_calibration(
+        league=league, season=season, matchday=matchday, team_id=team_id
+    )
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def cached_model_prediction_buckets(
+    league=None, season=None, matchday=None, team_id=None
+):
+    return get_model_prediction_buckets(league, season, matchday, team_id)
 
 
 @st.cache_data(ttl=300, show_spinner=False)
@@ -624,7 +644,7 @@ def render_probability_trajectory(
 
 
 def render_title_relegation_race(
-    league, season, league_name, season_label, matchday=None
+    league, season, league_name, season_label, matchday=None, team_id=None
 ):
     page_header(
         "MONTE CARLO MODEL",
@@ -641,6 +661,8 @@ def render_title_relegation_race(
     data = cached_season_simulation(
         league, season, matchday
     )
+    if team_id is not None and not data.empty:
+        data = data[data["team_id"] == team_id].copy()
 
     if data.empty:
         if matchday is not None:
@@ -680,10 +702,13 @@ def render_title_relegation_race(
     data["display_team"] = data["scenario_label"]
 
     title_leader = data.loc[data["p_title"].idxmax()]
-    top4_data = data[
-        (data["league_shortcut"] == "bl1")
-        & data["p_top4"].notna()
-    ]
+    combined_scope = league is None or season is None
+    top4_scope = (
+        data["p_top4"].notna()
+        if combined_scope
+        else (data["league_shortcut"] == "bl1") & data["p_top4"].notna()
+    )
+    top4_data = data[top4_scope]
     top4_leader = (
         top4_data.loc[top4_data["p_top4"].idxmax()]
         if not top4_data.empty else None
@@ -691,14 +716,42 @@ def render_title_relegation_race(
     relegation_leader = data.loc[data["p_relegation"].idxmax()]
     points_leader = data.loc[data["expected_points"].idxmax()]
 
-    scenario_count = data[
-        ["league_shortcut", "season_start_year"]
-    ].drop_duplicates().shape[0]
-    snapshot_days = sorted(data["as_of_matchday"].astype(int).unique())
+    scenario_count = (
+        int(
+            data[
+                "club_scenario_count" if team_id is not None
+                else "scenario_count"
+            ].max()
+        )
+        if "scenario_count" in data.columns
+        else data[["league_shortcut", "season_start_year"]]
+        .drop_duplicates().shape[0]
+    )
+    snapshot_days = (
+        sorted(data["as_of_matchday"].astype(int).unique())
+        if not combined_scope else []
+    )
+    snapshot_round_count = (
+        int(data["snapshot_round_count"].max())
+        if "snapshot_round_count" in data.columns
+        else data["as_of_matchday"].nunique()
+    )
+    simulation_summary = (
+        f"{int(data['n_sims'].sum()):,} club-scenario simulation runs pooled"
+        if combined_scope
+        else f"{int(data['n_sims'].min()):,} Monte Carlo simulations per scenario"
+    )
+    record_label = (
+        "club records" if combined_scope else "club-season records"
+    )
     snapshot_label = (
-        f"AFTER MATCHDAY {snapshot_days[0]}"
-        if len(snapshot_days) == 1
-        else "MULTIPLE LEAGUE-SEASON SNAPSHOTS"
+        "POOLED COMPETITION SNAPSHOTS"
+        if combined_scope
+        else (
+            f"AFTER MATCHDAY {snapshot_days[0]}"
+            if len(snapshot_days) == 1
+            else "MULTIPLE LEAGUE-SEASON SNAPSHOTS"
+        )
     )
 
     st.markdown(
@@ -717,25 +770,32 @@ def render_title_relegation_race(
                 {snapshot_label}
             </div>
             <div style="font-size:12px;color:#C5C9C0;margin-top:5px;">
-                {int(data["n_sims"].min()):,} Monte Carlo simulations per scenario
+                {simulation_summary}
                 · {scenario_count:,} league-season scenario(s)
-                · {data['as_of_matchday'].nunique()} snapshot round(s) used
-                · {len(data)} club-season records
+                · {snapshot_round_count} snapshot round(s) represented
+                · {len(data)} {record_label}
             </div>
         </div>
         """,
         unsafe_allow_html=True
     )
-    st.caption(
-        "SNAPSHOT SCOPE · Each league-season uses its latest stored simulation "
-        + (
-            f"at or before matchday {matchday}. "
-            if matchday is not None
-            else "available for that scenario. "
+    if combined_scope:
+        st.caption(
+            "SNAPSHOT SCOPE · Each league-season contributes its latest "
+            "stored simulation at or before the selected matchday; "
+            "probabilities are pooled using each scenario's simulation count."
         )
-        + f"Snapshot rounds used: {', '.join(map(str, snapshot_days))}. "
-        + "Each club-season remains a separate record."
-    )
+    else:
+        st.caption(
+            "SNAPSHOT SCOPE · Each league-season uses its latest stored "
+            "simulation "
+            + (
+                f"at or before matchday {matchday}. "
+                if matchday is not None
+                else "available for that scenario. "
+            )
+            + f"Snapshot rounds used: {', '.join(map(str, snapshot_days))}."
+        )
 
     c1, c2, c3, c4 = st.columns(4)
 
@@ -778,6 +838,8 @@ def render_title_relegation_race(
     st.divider()
 
     trajectory = cached_simulation_trajectory(league, season, matchday).copy()
+    if team_id is not None and not trajectory.empty:
+        trajectory = trajectory[trajectory["team_id"] == team_id].copy()
     for source_col, target_col in [
         ("p_title", "title_pct"),
         ("p_top4", "top4_pct"),
@@ -793,11 +855,31 @@ def render_title_relegation_race(
         "TITLE PROBABILITY LINE CHART",
         "Championship probability across simulation matchdays for the leading contenders.",
     )
+    top4_trajectory = trajectory
+    if league is None:
+        top4_trajectory = cached_simulation_trajectory(
+            "bl1", season, matchday
+        ).copy()
+    elif league == "bl2":
+        top4_trajectory = pd.DataFrame()
+    if not top4_trajectory.empty:
+        top4_trajectory["top4_pct"] = pd.to_numeric(
+            top4_trajectory["p_top4"], errors="coerce"
+        ) * 100
+    if team_id is not None and not top4_trajectory.empty:
+        top4_trajectory = top4_trajectory[
+            top4_trajectory["team_id"] == team_id
+        ].copy()
+
     render_probability_trajectory(
-        trajectory[trajectory["league_shortcut"] == "bl1"],
+        top4_trajectory,
         "top4_pct", "Top 4 probability (%)",
         "TOP 4 PROBABILITY LINE CHART",
-        "Probability of a top-four finish across simulation matchdays.",
+        (
+            "Probability of a top-four finish across BL1 simulation matchdays."
+            if league != "bl2"
+            else "Top-four is not applicable to 2. Bundesliga snapshots."
+        ),
     )
     render_probability_trajectory(
         trajectory, "relegation_pct", "Relegation probability (%)",
@@ -1044,32 +1126,32 @@ def render_title_relegation_race(
 
 
 @st.cache_data(ttl=300, show_spinner=False)
-def cached_goal_overview(league, season, matchday=None):
-    return get_goal_overview(league, season, matchday)
+def cached_goal_overview(league, season, matchday=None, team_id=None):
+    return get_goal_overview(league, season, matchday, team_id)
 
 
 @st.cache_data(ttl=300, show_spinner=False)
-def cached_goal_timing(league, season, matchday=None):
-    return get_goal_timing(league, season, matchday)
+def cached_goal_timing(league, season, matchday=None, team_id=None):
+    return get_goal_timing(league, season, matchday, team_id)
 
 
 @st.cache_data(ttl=300, show_spinner=False)
-def cached_top_scorers(league, season, matchday=None):
-    return get_top_scorers(league, season, matchday)
+def cached_top_scorers(league, season, matchday=None, team_id=None):
+    return get_top_scorers(league, season, matchday, team_id)
 
 
 @st.cache_data(ttl=300, show_spinner=False)
-def cached_team_goal_stats(league, season, matchday=None):
-    return get_team_goal_stats(league, season, matchday)
+def cached_team_goal_stats(league, season, matchday=None, team_id=None):
+    return get_team_goal_stats(league, season, matchday, team_id)
 
 
 @st.cache_data(ttl=300, show_spinner=False)
-def cached_goal_records(league, season, matchday=None):
-    return get_goal_records(league, season, matchday)
+def cached_goal_records(league, season, matchday=None, team_id=None):
+    return get_goal_records(league, season, matchday, team_id)
 
 
 def render_goal_intelligence(
-    league, season, league_name, season_label, matchday=None
+    league, season, league_name, season_label, matchday=None, team_id=None
 ):
     page_header(
         "GOAL INTELLIGENCE / SCORING ANALYTICS",
@@ -1077,7 +1159,7 @@ def render_goal_intelligence(
         f"{league_name} · {season_label} · Scoring patterns, players and clubs.",
     )
 
-    overview = cached_goal_overview(league, season, matchday)
+    overview = cached_goal_overview(league, season, matchday, team_id)
 
     if overview.empty:
         st.warning("No goal overview data is available for this selection.")
@@ -1086,28 +1168,29 @@ def render_goal_intelligence(
     summary = overview.iloc[0]
     total_goals = int(summary["total_goals"] or 0)
     matches = int(summary["matches"] or 0)
+    recorded_goal_events = int(summary["recorded_goal_events"] or 0)
     home_goals = int(summary["home_goals"] or 0)
     away_goals = int(summary["away_goals"] or 0)
-    unmatched_team_events = total_goals - home_goals - away_goals
+    unassigned_team_events = int(summary["unassigned_goal_events"] or 0)
 
-    if total_goals == 0:
-        st.info("No recorded goals are available for this league and season.")
+    if matches == 0:
+        st.info("No completed, scored matches are available for this selection.")
         return
 
     c1, c2, c3, c4 = st.columns(4)
     goal_cards = [
-        ("TOTAL GOALS", f"{total_goals:,}", "Across completed matches", "#F04B27"),
+        ("TOTAL GOALS", f"{total_goals:,}", "From final scorelines", "#F04B27"),
         (
             "GOALS PER MATCH",
             f'{float(summary["goals_per_match"] or 0):.2f}',
-            "Average scoring",
+            "Scoreboard goals per match",
             "#3159D9",
         ),
         ("MATCHES ANALYSED", f"{matches:,}", "Completed fixtures", "#237A4B"),
         (
-            "PENALTY GOALS",
+            "RECORDED PENALTY GOALS",
             f'{int(summary["penalty_goals"] or 0):,}',
-            "Recorded penalty conversions",
+            "Available goal-event data",
             "#B0CF36",
         ),
     ]
@@ -1115,16 +1198,29 @@ def render_goal_intelligence(
         with column:
             metric_card(*card)
 
-    st.subheader("GOAL EVENT BREAKDOWN")
+    st.caption(
+        f"Scoreboard totals are authoritative. The source has "
+        f"{recorded_goal_events:,} recorded goal events; event counts differ "
+        f"from scorelines in "
+        f'{int(summary["event_mismatch_matches"] or 0):,} completed matches. '
+        "Timing, scorer and event-flag analyses use only recorded goal events."
+    )
+
+    st.subheader("SCOREBOARD AND GOAL-EVENT BREAKDOWN")
     b1, b2, b3, b4 = st.columns(4)
     event_cards = [
-        ("HOME GOALS", f"{home_goals:,}", "Scored by home clubs", "#F04B27"),
-        ("AWAY GOALS", f"{away_goals:,}", "Scored by away clubs", "#3159D9"),
-        ("OWN GOALS", f'{int(summary["own_goals"] or 0):,}', "Recorded own goals", "#237A4B"),
+        ("HOME GOALS", f"{home_goals:,}", "From final scorelines", "#F04B27"),
+        ("AWAY GOALS", f"{away_goals:,}", "From final scorelines", "#3159D9"),
+        (
+            "RECORDED OWN GOALS",
+            f'{int(summary["own_goals"] or 0):,}',
+            "Available goal-event data",
+            "#237A4B",
+        ),
         (
             "API OVERTIME FLAGS",
             f'{int(summary["source_flagged_goals"] or 0):,}',
-            "Flagged by the source data",
+            "Available goal-event data",
             "#B0CF36",
         ),
     ]
@@ -1132,10 +1228,10 @@ def render_goal_intelligence(
         with column:
             metric_card(*card)
 
-    if unmatched_team_events > 0:
+    if unassigned_team_events > 0:
         st.caption(
-            f"{unmatched_team_events:,} goal events have no matching "
-            "home/away scoring-team ID and are excluded from those split counts."
+            f"{unassigned_team_events:,} recorded goal events have no valid "
+            "home/away scoring-team ID."
         )
 
     st.divider()
@@ -1144,9 +1240,12 @@ def render_goal_intelligence(
 
     with left:
         st.subheader("WHEN GOALS HAPPEN")
-        st.caption("Distribution of goals across 15-minute match intervals")
+        st.caption(
+            "Recorded goal events by 15-minute interval; source coverage "
+            "is incomplete for some matches."
+        )
 
-        timing = cached_goal_timing(league, season, matchday)
+        timing = cached_goal_timing(league, season, matchday, team_id)
         if timing.empty:
             st.info("Goal timing data is unavailable.")
         else:
@@ -1224,9 +1323,12 @@ def render_goal_intelligence(
 
     with left:
         st.subheader("TOP GOAL SCORERS")
-        st.caption("Leading scorers in the selected league and season scope")
+        st.caption(
+            "Leading recorded scorer events; source event coverage is incomplete "
+            "for some matches."
+        )
 
-        scorers = cached_top_scorers(league, season, matchday)
+        scorers = cached_top_scorers(league, season, matchday, team_id)
         if scorers.empty:
             st.info("No named scorer records are available.")
         else:
@@ -1267,7 +1369,9 @@ def render_goal_intelligence(
         st.subheader("CLUB SCORING POWER")
         st.caption("Goals scored versus goals conceded")
 
-        team_stats = cached_team_goal_stats(league, season, matchday)
+        team_stats = cached_team_goal_stats(
+            league, season, matchday, team_id
+        )
         if team_stats.empty:
             st.info("Team scoring statistics are unavailable.")
         else:
@@ -1275,9 +1379,9 @@ def render_goal_intelligence(
                 team_stats,
                 x="goals_scored",
                 y="goals_conceded",
-                text="team_name",
                 size="matches_played",
                 size_max=10,
+                hover_name="team_name",
                 hover_data={
                     "scoring_rate": ":.2f",
                     "goals_scored": ":,.0f",
@@ -1290,7 +1394,6 @@ def render_goal_intelligence(
                 }
             )
             fig_teams.update_traces(
-                textposition="top center",
                 marker=dict(
                     color="#F04B27",
                     line=dict(width=0.7, color="#20251F")
@@ -1310,7 +1413,7 @@ def render_goal_intelligence(
     st.subheader("CLUB GOAL LEADERBOARD")
     st.caption("Season scoring and defensive record for every club")
 
-    team_stats = cached_team_goal_stats(league, season, matchday)
+    team_stats = cached_team_goal_stats(league, season, matchday, team_id)
     if not team_stats.empty:
         team_display = team_stats.copy()
         team_display.columns = [
@@ -1346,7 +1449,7 @@ def render_goal_intelligence(
     st.subheader("COMPLETE GOAL RECORDS")
     st.caption("Recorded goal events in the selected league and season")
 
-    records = cached_goal_records(league, season, matchday)
+    records = cached_goal_records(league, season, matchday, team_id)
     if records.empty:
         st.info("No goal event records found.")
     else:
@@ -1615,14 +1718,19 @@ def render_elo_rankings(league, season, league_name, season_label):
     )
 
 def render_team_profile(
-    league, season, league_name, season_label, matchday=None
+    league, season, league_name, season_label, matchday=None, team_id=None
 ):
     performance = cached_team_performance(league, season, matchday)
+    if team_id is not None:
+        performance = performance[
+            performance["team_id"] == team_id
+        ].copy()
 
     if performance.empty:
         st.warning("No team performance records are available for this selection.")
         return
 
+    combined_scope = league is None or season is None
     page_header(
         "TEAM PROFILE",
         "EVERY CLUB.<br>EVERY DETAIL.",
@@ -1633,7 +1741,7 @@ def render_team_profile(
     performance = performance.copy()
     performance["scope_points"] = (
         performance["calculated_points"]
-        if matchday is not None
+        if matchday is not None or combined_scope
         else performance["official_points"]
     )
     performance["display_team"] = (
@@ -1644,14 +1752,21 @@ def render_team_profile(
     selected_option = st.selectbox(
         "SELECT TEAM",
         team_options,
-        key=f"team_profile_selected_team_{league}_{season}_{matchday}",
+        key=(
+            f"team_profile_selected_team_{league}_{season}_"
+            f"{matchday}_{team_id}"
+        ),
     )
     selected_row = performance[
         performance["display_team"] == selected_option
     ].iloc[0]
     selected_team = selected_row["team_name"]
     selected_league = selected_row["league_shortcut"]
-    selected_season = int(selected_row["season_start_year"])
+    selected_season = (
+        int(selected_row["season_start_year"])
+        if pd.notna(selected_row["season_start_year"])
+        else None
+    )
     team_id = int(selected_row["team_id"])
     latest_elo = cached_team_latest_elo(
         team_id, selected_league, selected_season, matchday
@@ -1678,20 +1793,30 @@ def render_team_profile(
     section_heading(
         f"{selected_team.upper()} / PERFORMANCE SNAPSHOT",
         f"{selected_row['scope_label']} · "
-        f"{'Through matchday ' + str(matchday) if matchday is not None else 'Full-season results'}.",
+        + (
+            f"Through matchday {matchday}"
+            if matchday is not None
+            else (
+                "Combined completed matches across selected seasons"
+                if combined_scope else "Full-season results"
+            )
+        ) + ".",
     )
 
     k1, k2, k3, k4, k5, k6 = st.columns(6)
 
     point_value = (
         selected_row["calculated_points"]
-        if matchday is not None
+        if matchday is not None or combined_scope
         else selected_row["official_points"]
     )
     point_foot = (
         f"Calculated through matchday {matchday}"
         if matchday is not None
-        else "Official full-season table points"
+        else (
+            "Calculated across selected seasons"
+            if combined_scope else "Official full-season table points"
+        )
     )
     cards = [
         ("POINTS", int(point_value), point_foot, "#F04B27"),
@@ -1706,38 +1831,60 @@ def render_team_profile(
         with col:
             metric_card(*card)
 
-    if not latest_elo.empty:
-        latest_row = latest_elo.iloc[0]
-        elo_value = f"{float(latest_row['rating_after']):.1f}"
-        elo_foot = (
-            f"As of {pd.to_datetime(latest_row['kickoff_utc']).strftime('%d %b %Y')}"
+    latest_row = latest_elo.iloc[0] if not latest_elo.empty else None
+    elo_value = (
+        f"{float(latest_row['rating_after']):.1f}"
+        if latest_row is not None else "—"
+    )
+    elo_date = (
+        pd.to_datetime(latest_row["kickoff_utc"]).strftime("%d %b %Y")
+        if latest_row is not None else "—"
+    )
+    elo_scope_foot = (
+        f"{selected_row['scope_label']}"
+        + (
+            f" · through matchday {matchday}"
+            if matchday is not None else " · latest in scope"
         )
-        streak_value = int(streak["longest_unbeaten"] or 0)
-        streak_foot = (
-            f"{int(streak['streak_wins'] or 0)}W / "
-            f"{int(streak['streak_draws'] or 0)}D in longest run"
+    )
+    streak_value = int(streak["longest_unbeaten"] or 0)
+    streak_foot = (
+        f"{int(streak['streak_wins'] or 0)}W / "
+        f"{int(streak['streak_draws'] or 0)}D in longest run"
+    )
+    c1, c2, c3, c4, c5 = st.columns(5)
+    with c1:
+        metric_card(
+            "CURRENT ELO RATING",
+            elo_value,
+            elo_scope_foot,
+            "#D8F36A",
         )
-        c1, c2, c3, c4 = st.columns(4)
-        with c1:
-            metric_card("ELO AT SELECTED CUTOFF", elo_value, elo_foot, "#D8F36A")
-        with c2:
-            metric_card(
-                "MATCHES IN SCOPE",
-                f"{int(career['played']):,}",
-                f"{selected_row['scope_label']} · completed matches",
-                "#3159D9",
-            )
-        with c3:
-            metric_card("LONGEST UNBEATEN", streak_value, streak_foot, "#237A4B")
-        with c4:
-            metric_card(
-                "SCOPE W / D / L",
-                f"{int(selected_row['wins'])}W / "
-                f"{int(selected_row['draws'])}D / "
-                f"{int(selected_row['losses'])}L",
-                f"{selected_row['scope_label']}",
-                "#F04B27",
-            )
+    with c2:
+        metric_card(
+            "LATEST RATING DATE",
+            elo_date,
+            elo_scope_foot,
+            "#3159D9",
+        )
+    with c3:
+        metric_card(
+            "MATCHES IN SCOPE",
+            f"{int(career['played']):,}",
+            f"{selected_row['scope_label']} · completed matches",
+            "#3159D9",
+        )
+    with c4:
+        metric_card("LONGEST UNBEATEN", streak_value, streak_foot, "#237A4B")
+    with c5:
+        metric_card(
+            "SCOPE W / D / L",
+            f"{int(selected_row['wins'])}W / "
+            f"{int(selected_row['draws'])}D / "
+            f"{int(selected_row['losses'])}L",
+            f"{selected_row['scope_label']}",
+            "#F04B27",
+        )
 
     st.markdown("")
     section_heading(
@@ -2048,7 +2195,11 @@ def render_team_profile(
             yaxis_title="Cumulative league points",
         )
         progress_fig.update_xaxes(dtick=2)
-        progress_fig.update_yaxes(rangemode="tozero")
+        progress_fig.update_yaxes(
+            rangemode="tozero",
+            nticks=8,
+            tickformat=",.0f",
+        )
 
         st.plotly_chart(
             style_plot(progress_fig, 390, legend_title="Series"),
@@ -2168,6 +2319,10 @@ def render_team_profile(
         "calculated_points": "Calculated Points",
         "official_points": "Official Full-season Points",
     })
+    table = table.sort_values(
+        ["Calculated Points", "Goal Difference", "Goals Scored", "Team"],
+        ascending=[False, False, False, True],
+    )
 
     st.dataframe(
         table,
@@ -2724,10 +2879,15 @@ def render_data_health(
         with column:
             metric_card(*card)
 
-    if failed > 0:
+    if errors > 0:
         st.error(
-            f"Data quality alert: {failed} check"
-            f"{'s' if failed != 1 else ''} failed in the latest run."
+            f"Data quality alert: {errors} ERROR rule"
+            f"{'s' if errors != 1 else ''} failed in the latest run."
+        )
+    elif warnings > 0:
+        st.warning(
+            f"{warnings} WARN rule"
+            f"{'s' if warnings != 1 else ''} reported issues in the latest run."
         )
     elif checks > 0:
         st.success(
@@ -2821,10 +2981,10 @@ def render_data_health(
         with right:
             section_heading("VALIDATION INTERPRETATION")
             st.write(
-                f"- Error-level rules: **{errors}**"
+                f"- Failed ERROR rules: **{errors}**"
             )
             st.write(
-                f"- Warning-level rules: **{warnings}**"
+                f"- Failed WARN rules: **{warnings}**"
             )
             st.write(
                 f"- Failed checks: **{failed}**"
@@ -3191,12 +3351,12 @@ def render_data_health(
     st.caption(
         "TOUCHLINE//IQ · Monitoring reflects the latest stored ETL "
         "and validation records. This operational status is global and is "
-        "not filtered by competition, season, or matchday "
+        "not filtered by competition, season, club, or matchday "
         f"({'all matchdays' if matchday is None else f'through matchday {matchday}'} selected)."
     )
 
 def render_time_machine_table(
-    league, season, league_name, season_label, matchday=None
+    league, season, league_name, season_label, matchday=None, team_id=None
 ):
     page_header(
         "TIME MACHINE",
@@ -3206,8 +3366,14 @@ def render_time_machine_table(
     )
 
     available = cached_available_matchdays(league, season)
-    goals_by_day = cached_matchday_goal_totals(league, season, matchday)
+    goals_by_day = cached_matchday_goal_totals(
+        league, season, matchday, team_id
+    )
     progression = cached_points_progression(league, season, matchday)
+    if team_id is not None and not progression.empty:
+        progression = progression[
+            progression["team_id"] == team_id
+        ].copy()
     available_days = (
         available["matchday"].astype(int).tolist()
         if not available.empty else []
@@ -3217,16 +3383,19 @@ def render_time_machine_table(
         else max(available_days) if available_days else None
     )
 
-    table = cached_time_machine_standings(league, season, matchday)
+    full_table = cached_time_machine_standings(league, season, matchday)
+    table = full_table
+    if team_id is not None and not table.empty:
+        table = table[table["team_id"] == team_id].copy()
 
     if table.empty:
         st.warning("No finished matches found for this matchday.")
         return
 
-    scenario_count = table[
+    scenario_count = full_table[
         ["league_shortcut", "season_start_year"]
     ].drop_duplicates().shape[0]
-    leaders = table[table["position"] == 1]
+    leaders = full_table[full_table["position"] == 1]
     leader_value = (
         leaders.iloc[0]["team"] if scenario_count == 1
         else f"{scenario_count} LEADERS"
@@ -3280,7 +3449,7 @@ def render_time_machine_table(
         ),
     )
 
-    display = table.rename(columns={
+    display = table.drop(columns=["team_id"]).rename(columns={
         "position": "Position",
         "league_shortcut": "League",
         "season_start_year": "Season Start",
@@ -3314,8 +3483,13 @@ def render_time_machine_table(
     with left:
         section_heading(
             "POINTS PROGRESSION",
-            "Each line shows a club's running points total as matchdays "
-            "progress. Choose one league-season to keep the comparison clear.",
+            (
+                "Points by matchday are pooled across every selected "
+                "league-season."
+                if league is None or season is None
+                else "Each line shows a club's running points total as "
+                "matchdays progress."
+            ),
         )
         if not progression.empty:
             progression = progression.copy()
@@ -3333,13 +3507,20 @@ def render_time_machine_table(
             scenario_options = {}
             for row in scenarios.itertuples(index=False):
                 scenario_label = (
-                    f"{row.league_shortcut.upper()} · "
-                    f"{int(row.season_start_year)}/"
-                    f"{str(int(row.season_start_year) + 1)[-2:]}"
+                    "ALL SELECTED SEASONS"
+                    if pd.isna(row.season_start_year)
+                    else (
+                        f"{row.league_shortcut.upper()} · "
+                        f"{int(row.season_start_year)}/"
+                        f"{str(int(row.season_start_year) + 1)[-2:]}"
+                    )
                 )
                 scenario_options[scenario_label] = (
                     row.league_shortcut,
-                    int(row.season_start_year),
+                    (
+                        None if pd.isna(row.season_start_year)
+                        else int(row.season_start_year)
+                    ),
                 )
 
             if len(scenario_options) > 1:
@@ -3357,13 +3538,21 @@ def render_time_machine_table(
             ]
             scope_table = table[
                 (table["league_shortcut"] == selected_league)
-                & (table["season_start_year"] == selected_season)
+                & (
+                    table["season_start_year"].isna()
+                    if pd.isna(selected_season)
+                    else table["season_start_year"] == selected_season
+                )
             ]
             top_teams = scope_table[scope_table["played"] > 0].head(6)
             team_ids = top_teams["team"].tolist()
             prog_subset = progression[
                 (progression["league_shortcut"] == selected_league)
-                & (progression["season_start_year"] == selected_season)
+                & (
+                    progression["season_start_year"].isna()
+                    if pd.isna(selected_season)
+                    else progression["season_start_year"] == selected_season
+                )
                 & (progression["team_name"].isin(team_ids))
             ].copy()
             short_names = top_teams.set_index("team")["short_name"]
@@ -3414,7 +3603,11 @@ def render_time_machine_table(
                     legend_title_text="Club",
                 )
                 prog_fig.update_xaxes(dtick=5)
-                prog_fig.update_yaxes(rangemode="tozero", dtick=10)
+                prog_fig.update_yaxes(
+                    rangemode="tozero",
+                    nticks=8,
+                    tickformat=",.0f",
+                )
                 if matchday is not None:
                     prog_fig.add_vline(
                         x=selected_matchday,
@@ -3463,7 +3656,7 @@ def render_time_machine_table(
 
 
 def render_match_predictor(
-    league, season, league_name, season_label, matchday=None
+    league, season, league_name, season_label, matchday=None, team_id=None
 ):
     teams = cached_team_performance(league, season, matchday)[
         ["team_id", "team_name"]
@@ -3473,13 +3666,36 @@ def render_match_predictor(
         st.warning("At least two teams are required.")
         return
 
-    default_home = next(
-        (i for i, name in enumerate(names) if "Bayern" in name), 0
+    selected_club_index = next(
+        (
+            i for i, candidate_id in enumerate(teams["team_id"].tolist())
+            if team_id is not None and int(candidate_id) == team_id
+        ),
+        None,
+    )
+    default_home = (
+        selected_club_index
+        if selected_club_index is not None
+        else next((i for i, name in enumerate(names) if "Bayern" in name), 0)
     )
     default_away = next(
-        (i for i, name in enumerate(names) if "Dortmund" in name),
-        1 if default_home != 1 else 2,
+        (
+            i for i, name in enumerate(names)
+            if "Dortmund" in name and i != default_home
+        ),
+        next(i for i in range(len(names)) if i != default_home),
     )
+    home_options = (
+        [names[default_home]]
+        if selected_club_index is not None else names
+    )
+    away_options = (
+        [name for name in names if name != home_options[0]]
+        if selected_club_index is not None else names
+    )
+    default_away_name = names[default_away]
+    if default_away_name not in away_options:
+        default_away_name = away_options[0]
 
     page_header(
         "MATCH PREDICTOR / ELO + POISSON",
@@ -3495,11 +3711,17 @@ def render_match_predictor(
     c1, c2 = st.columns(2)
     with c1:
         home_name = st.selectbox(
-            "HOME TEAM", names, index=default_home, key="predictor_home"
+            "HOME TEAM",
+            home_options,
+            index=0 if selected_club_index is not None else default_home,
+            key=f"predictor_home_{team_id}",
         )
     with c2:
         away_name = st.selectbox(
-            "AWAY TEAM", names, index=default_away, key="predictor_away"
+            "AWAY TEAM",
+            away_options,
+            index=away_options.index(default_away_name),
+            key=f"predictor_away_{team_id}",
         )
 
     if home_name == away_name:
@@ -3539,7 +3761,7 @@ def render_match_predictor(
     with k4:
         metric_card(
             "LEAGUE GOAL AVG",
-            f"{float(cached_league_goal_average(league, season, matchday)['total_goals_avg']):.2f}",
+            f"{float(cached_league_goal_average(league, season, matchday, team_id)['total_goals_avg']):.2f}",
             f"Historical goals per match · {league_name}",
             "#B0CF36",
         )
@@ -3547,7 +3769,8 @@ def render_match_predictor(
     st.markdown("")
     section_heading(
         "MATCH OUTCOME PROBABILITIES",
-        "Elo expected score with fitted home bonus and training-set draw rate.",
+        "Elo expected score with the selected home bonus and "
+        "training-set draw rate.",
     )
 
     p1, p2, p3 = st.columns(3)
@@ -3586,7 +3809,9 @@ def render_match_predictor(
     )
 
     total_goals = float(
-        cached_league_goal_average(league, season, matchday)["total_goals_avg"]
+        cached_league_goal_average(
+            league, season, matchday, team_id
+        )["total_goals_avg"]
     )
     lam_home, lam_away = fit_scoreline_lambdas(p_home, p_draw, total_goals)
     matrix = poisson_scoreline_matrix(lam_home, lam_away, max_goals=8)
@@ -3688,18 +3913,21 @@ def render_match_predictor(
 
     st.caption(
         "Method: probabilities use the stored Elo ratings, the fitted "
-        f"+{ELO_HOME_BONUS:.0f}-point home bonus and the "
-        f"{ELO_DRAW_RATE * 100:.2f}% draw rate fitted on 2010–2018. "
+        f"+{ELO_HOME_BONUS:.0f}-point selected home bonus and the "
+        f"{ELO_DRAW_RATE * 100:.2f}% draw rate calculated on 2010–2018. "
         "Scoreline means are calibrated so the Poisson grid matches the "
         "Elo home/draw probabilities at the historical goals-per-match rate."
     )
 
 
 def render_home_advantage_lab(
-    league, season, league_name, season_label, matchday=None
+    league, season, league_name, season_label, matchday=None, team_id=None
 ):
-    by_season = cached_home_advantage_seasons(league, season, matchday)
-    covid = cached_covid_comparison(league, matchday)
+    combined_scope = league is None or season is None
+    by_season = cached_home_advantage_seasons(
+        league, season, matchday, team_id
+    )
+    covid = cached_covid_comparison(league, matchday, team_id)
 
     page_header(
         "HOME ADVANTAGE LAB / 2010-2025",
@@ -3713,9 +3941,16 @@ def render_home_advantage_lab(
         return
 
     by_season = by_season.copy()
-    by_season["season_label"] = by_season["season_start_year"].apply(
-        lambda x: f"{int(x)}/{str(int(x) + 1)[-2:]}"
-    )
+    if combined_scope:
+        by_season["season_label"] = (
+            "ALL SELECTED COMPETITIONS"
+            if league is None and season is not None
+            else "ALL SELECTED SEASONS"
+        )
+    else:
+        by_season["season_label"] = by_season["season_start_year"].apply(
+            lambda x: f"{int(x)}/{str(int(x) + 1)[-2:]}"
+        )
     covid_season = by_season[
         by_season["season_start_year"] == 2020
     ]
@@ -3737,14 +3972,19 @@ def render_home_advantage_lab(
         else None
     )
     primary_row = (
-        selected_season_row
+        by_season.iloc[0] if combined_scope
+        else selected_season_row
         if selected_season_row is not None
         else covid_season.iloc[0] if not covid_season.empty else None
     )
     primary_label = (
-        "SELECTED SEASON HOME WIN %"
-        if selected_season_row is not None
-        else "2020/21 HOME WIN %"
+        "COMBINED HOME WIN %"
+        if combined_scope
+        else (
+            "SELECTED SEASON HOME WIN %"
+            if selected_season_row is not None
+            else "2020/21 HOME WIN %"
+        )
     )
 
     c1, c2, c3, c4 = st.columns(4)
@@ -3764,27 +4004,50 @@ def render_home_advantage_lab(
         )
     with c2:
         metric_card(
-            "MATCH-WEIGHTED AVG",
-            f"{overall:.1f}%",
-            f"Home win rate across {total_matches:,} matches · {league_name}",
+            "MATCHES ANALYSED" if combined_scope else "MATCH-WEIGHTED AVG",
+            (
+                f"{total_matches:,}"
+                if combined_scope else f"{overall:.1f}%"
+            ),
+            (
+                f"Completed fixtures · {league_name}"
+                if combined_scope
+                else f"Home win rate across {total_matches:,} matches · {league_name}"
+            ),
             "#3159D9",
         )
     with c3:
         metric_card(
-            "LOWEST HOME WIN %",
-            f"{by_season['home_win_pct'].min():.1f}%",
-            by_season.loc[
-                by_season["home_win_pct"].idxmin(), "season_label"
-            ],
+            "COMBINED DRAW RATE" if combined_scope else "LOWEST HOME WIN %",
+            (
+                f"{float(by_season.iloc[0]['draw_pct']):.1f}%"
+                if combined_scope
+                else f"{by_season['home_win_pct'].min():.1f}%"
+            ),
+            (
+                f"Across {total_matches:,} completed matches"
+                if combined_scope
+                else by_season.loc[
+                    by_season["home_win_pct"].idxmin(), "season_label"
+                ]
+            ),
             "#237A4B",
         )
     with c4:
         metric_card(
-            "HIGHEST HOME WIN %",
-            f"{by_season['home_win_pct'].max():.1f}%",
-            by_season.loc[
-                by_season["home_win_pct"].idxmax(), "season_label"
-            ],
+            "COMBINED AWAY WIN RATE" if combined_scope else "HIGHEST HOME WIN %",
+            (
+                f"{float(by_season.iloc[0]['away_win_pct']):.1f}%"
+                if combined_scope
+                else f"{by_season['home_win_pct'].max():.1f}%"
+            ),
+            (
+                f"Across {total_matches:,} completed matches"
+                if combined_scope
+                else by_season.loc[
+                    by_season["home_win_pct"].idxmax(), "season_label"
+                ]
+            ),
             "#B0CF36",
         )
 
@@ -3802,63 +4065,76 @@ def render_home_advantage_lab(
             "league, season and matchday filters."
         )
 
-    section_heading(
-        "SEASON-WISE HOME / DRAW / AWAY WIN %",
-        "2020/21 is highlighted with a vertical marker.",
-    )
-
-    trend_fig = go.Figure()
     series_specs = [
         ("home_win_pct", "Home Win %", "#F04B27"),
         ("draw_pct", "Draw %", "#B7D83F"),
         ("away_win_pct", "Away Win %", "#3159D9"),
     ]
-    for column, name, color in series_specs:
-        trend_fig.add_trace(go.Scatter(
-            x=by_season["season_start_year"],
-            y=by_season[column],
-            mode="lines+markers",
-            name=name,
-            line=dict(color=color, width=2.5),
-            marker=dict(size=7, color=color),
-            customdata=by_season["season_label"],
-            hovertemplate=(
-                f"<b>{name}</b><br>Season: %{{customdata}}<br>"
-                "Share: %{y:.1f}%<extra></extra>"
+    if combined_scope:
+        section_heading(
+            "COMBINED MATCH OUTCOMES",
+            "Match-weighted outcome percentages across every selected match.",
+        )
+        outcome_mix = pd.DataFrame([
+            {
+                "Outcome": label,
+                "Share": float(by_season.iloc[0][column]),
+            }
+            for column, label, _ in series_specs
+        ])
+        trend_fig = px.bar(
+            outcome_mix,
+            x="Outcome",
+            y="Share",
+            color="Outcome",
+            color_discrete_map={
+                label: color for _, label, color in series_specs
+            },
+            text=outcome_mix["Share"].map(lambda value: f"{value:.1f}%"),
+        )
+        trend_fig.update_traces(textposition="outside", cliponaxis=False)
+        trend_fig.update_layout(showlegend=False, yaxis_title="Share of matches (%)")
+        trend_fig.update_yaxes(ticksuffix="%", rangemode="tozero")
+    else:
+        section_heading(
+            "SEASON-WISE HOME / DRAW / AWAY WIN %",
+            "2020/21 is highlighted with a vertical marker.",
+        )
+        trend_fig = go.Figure()
+        for column, name, color in series_specs:
+            trend_fig.add_trace(go.Scatter(
+                x=by_season["season_start_year"],
+                y=by_season[column],
+                mode="lines+markers",
+                name=name,
+                line=dict(color=color, width=2.5),
+                marker=dict(size=7, color=color),
+                customdata=by_season["season_label"],
+                hovertemplate=(
+                    f"<b>{name}</b><br>Season: %{{customdata}}<br>"
+                    "Share: %{y:.1f}%<extra></extra>"
+                ),
+            ))
+        if season == 2020:
+            trend_fig.add_vline(
+                x=2020,
+                line_color="#171916",
+                line_dash="dash",
+                line_width=2,
+                annotation_text="2020/21 · COVID",
+                annotation_position="top",
+            )
+        trend_fig.update_layout(
+            xaxis_title="Season",
+            yaxis_title="Share of matches (%)",
+            hovermode="x unified",
+            xaxis=dict(
+                tickmode="array",
+                tickvals=by_season["season_start_year"],
+                ticktext=by_season["season_label"],
             ),
-        ))
-    if season is None or season == 2020:
-        trend_fig.add_vline(
-            x=2020,
-            line_color="#171916",
-            line_dash="dash",
-            line_width=2,
-            annotation_text="2020/21 · COVID",
-            annotation_position="top",
         )
-    if season is not None and season != 2020 and season in by_season["season_start_year"].values:
-        selected_label = by_season.loc[
-            by_season["season_start_year"] == season, "season_label"
-        ].iloc[0]
-        trend_fig.add_vline(
-            x=season,
-            line_color="#237A4B",
-            line_dash="dot",
-            line_width=2,
-            annotation_text=f"Selected · {selected_label}",
-            annotation_position="bottom",
-        )
-    trend_fig.update_layout(
-        xaxis_title="Season",
-        yaxis_title="Share of matches (%)",
-        hovermode="x unified",
-        xaxis=dict(
-            tickmode="array",
-            tickvals=by_season["season_start_year"],
-            ticktext=by_season["season_label"],
-        ),
-    )
-    trend_fig.update_yaxes(ticksuffix="%", rangemode="tozero")
+        trend_fig.update_yaxes(ticksuffix="%", rangemode="tozero")
     st.plotly_chart(
         style_plot(trend_fig, 430, legend_title="Outcome"),
         width="stretch",
@@ -3955,13 +4231,29 @@ def render_home_advantage_lab(
         line=dict(color="#F04B27", width=2.5),
         marker=dict(size=8),
     ))
+    attendance_values = pd.to_numeric(
+        by_season["avg_attendance"], errors="coerce"
+    ).dropna()
+    empty_values = pd.to_numeric(
+        by_season["empty_or_null_attendance"], errors="coerce"
+    ).dropna()
+    attendance_max = float(attendance_values.max()) if not attendance_values.empty else 0
+    empty_max = float(empty_values.max()) if not empty_values.empty else 0
     att_fig.update_layout(
-        yaxis=dict(title="Average attendance"),
+        yaxis=dict(
+            title="Average attendance",
+            rangemode="tozero",
+            range=[0, attendance_max * 1.15 if attendance_max > 0 else 1],
+            tickformat=",.0f",
+        ),
         yaxis2=dict(
             title="0/NULL attendance matches",
             overlaying="y",
             side="right",
             showgrid=False,
+            rangemode="tozero",
+            range=[0, empty_max * 1.15 if empty_max > 0 else 1],
+            tickformat=",.0f",
         ),
         hovermode="x unified",
     )
@@ -3982,7 +4274,7 @@ def render_home_advantage_lab(
 
 
 def render_model_report_card(
-    league, season, league_name, season_label, matchday=None
+    league, season, league_name, season_label, matchday=None, team_id=None
 ):
     scope = cached_model_scope()
     page_header(
@@ -4001,9 +4293,13 @@ def render_model_report_card(
         )
     )
 
-    metrics = cached_model_metrics(league, season, matchday)
-    calibration = cached_model_calibration(league, season, matchday)
-    buckets = cached_model_prediction_buckets(league, season, matchday)
+    metrics = cached_model_metrics(league, season, matchday, team_id)
+    calibration = cached_model_calibration(
+        league, season, matchday, team_id
+    )
+    buckets = cached_model_prediction_buckets(
+        league, season, matchday, team_id
+    )
 
     if metrics.empty:
         st.warning("No evaluation results are available for this scope.")
@@ -4045,7 +4341,7 @@ def render_model_report_card(
     st.markdown("")
     section_heading(
         "ELO MODEL VS BASELINE PERFORMANCE",
-        f"Fitted on 2010–2018, evaluated on held-out 2019–2025 "
+        f"Trained/calibrated on 2010–2018, evaluated on held-out 2019–2025 "
         f"({int(elo_metrics['matches']):,} matches).",
     )
 
@@ -4297,6 +4593,21 @@ def main():
 
         selected_league = None if league == "All" else league
         selected_season = None if season == "All" else season
+        club_options = cached_club_options(
+            selected_league, selected_season
+        )
+        club_lookup = {
+            int(row.team_id): row.team_name
+            for row in club_options.itertuples(index=False)
+        }
+        selected_club_id = st.selectbox(
+            "Club",
+            [None] + list(club_lookup),
+            format_func=lambda value: (
+                "All Clubs" if value is None else club_lookup[value]
+            ),
+            key=f"competition_club_{league}_{season}",
+        )
         matchday_data = cached_available_matchdays(
             selected_league, selected_season
         )
@@ -4369,13 +4680,17 @@ def main():
         "Data Health": render_data_health,
     }
 
-    pages[page](
+    page_arguments = (
         league_value,
         season_value,
         league_name,
         season_label,
         matchday_value,
     )
+    if page == "Data Health":
+        pages[page](*page_arguments)
+    else:
+        pages[page](*page_arguments, selected_club_id)
     st.stop()
 
 
@@ -4607,9 +4922,14 @@ def render_overview(league, season, league_name, season_label):
             )
 
     # League standings
+    pooled_standings_scope = league is None or season is None
     section_heading(
         "LEAGUE TABLE",
-        f"Official standings / {season_label} / {league_name}",
+        (
+            f"Pooled/cumulative standings / {season_label} / {league_name}"
+            if pooled_standings_scope
+            else f"Official standings / {season_label} / {league_name}"
+        ),
     )
 
     if standings.empty:
