@@ -29,6 +29,15 @@ if not DATABASE_URL:
         "or in Streamlit Community Cloud secrets."
     )
 
+# Use the psycopg2 package pinned in requirements.txt for both Neon and
+# generic PostgreSQL URLs.
+if DATABASE_URL.startswith("postgresql://"):
+    DATABASE_URL = "postgresql+psycopg2://" + DATABASE_URL[len("postgresql://"):]
+elif DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = "postgresql+psycopg2://" + DATABASE_URL[len("postgres://"):]
+elif DATABASE_URL.startswith("postgresql+psycopg://"):
+    DATABASE_URL = "postgresql+psycopg2://" + DATABASE_URL[len("postgresql+psycopg://"):]
+
 engine = create_engine(
     DATABASE_URL,
     pool_pre_ping=True
