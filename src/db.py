@@ -8,7 +8,18 @@ load_dotenv()
 DATABASE_URL = os.getenv("DATABASE_URL")
 
 if not DATABASE_URL:
-    raise ValueError("DATABASE_URL is missing from .env")
+    try:
+        import streamlit as st
+
+        DATABASE_URL = st.secrets["DATABASE_URL"]
+    except (ImportError, KeyError, FileNotFoundError):
+        DATABASE_URL = None
+
+if not DATABASE_URL:
+    raise ValueError(
+        "DATABASE_URL is missing. Configure it in .env locally "
+        "or in Streamlit Community Cloud secrets."
+    )
 
 engine = create_engine(
     DATABASE_URL,

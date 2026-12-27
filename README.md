@@ -85,6 +85,27 @@ This command writes DQ run/result records to PostgreSQL and exits nonzero when a
 
 ## Dashboard
 
+### Streamlit Community Cloud
+
+Streamlit Community Cloud runs outside the local network, so `localhost`,
+`127.0.0.1`, Docker-only ports, and a PostgreSQL instance behind a private
+router cannot be reached directly. Use a managed PostgreSQL provider or a
+publicly reachable database that permits connections from Streamlit Cloud,
+and restrict access with TLS and least-privilege credentials.
+
+In the Streamlit app settings, add this secret:
+
+```toml
+DATABASE_URL = "postgresql+psycopg2://USER:PASSWORD@HOST:5432/DATABASE"
+```
+
+Do not add `.env`, credentials, or `.streamlit/secrets.toml` to Git.
+Set the repository main-file to `app/app.py`, use Python 3.13 if supported,
+and deploy the `main` branch. The cloud database must already contain the
+schema and required rows in `dim_team`, `fact_match`, `elo_rating`,
+`sim_results`, `table_validation`, `dq_results`, `etl_run_log`, and the
+dashboard model-evaluation tables.
+
 Launch locally from the repository root:
 
 ```powershell
